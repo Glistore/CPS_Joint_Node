@@ -1,0 +1,104 @@
+/*
+ * Devicetree overlay for NUCLEO-H723ZG (Nucleo #1 — CPS Joint Node DUT)
+ *
+ * Bench pin mapping (3-jumper setup):
+ *   - M1_OUT      : PD14 (D10, CN7 pin 16) -> Nucleo #2 PA0 (TIM2_CH1)
+ *   - SPI1_MOSI   : PB5  (D11, CN7 pin 14) <-> PB6/PA6 MISO below (PA6 D12, CN7 pin 12)
+ *   - SPI1_MISO   : PA6  (D12, CN7 pin 12) <-> PB5 MOSI
+ *   - ADC1_INP15  : PA3  (A0,  CN9 pin 1)
+ *   - FDCAN1/2/3  : CAN_MODE_LOOPBACK | CAN_MODE_FD (no external transceivers needed)
+ *   - DBG_DEGRADED: PE11 (optional logic/scope monitor)
+ *   - DBG_SAFESTOP: PD15 (optional logic/scope monitor)
+ */
+
+/ {
+	cps_pins: cps_pins {
+		compatible = "gpio-leds";
+
+		m1_out: m1_out {
+			gpios = <&gpiod 14 GPIO_ACTIVE_HIGH>;
+			label = "CPS M1 200Hz Toggle";
+		};
+
+		dbg_degraded: dbg_degraded {
+			gpios = <&gpioe 11 GPIO_ACTIVE_HIGH>;
+			label = "CPS DEGRADED Indicator";
+		};
+
+		dbg_safestop: dbg_safestop {
+			gpios = <&gpiod 15 GPIO_ACTIVE_HIGH>;
+			label = "CPS SAFE-STOP Indicator";
+		};
+	};
+};
+
+/* Free PB13 (used by FDCAN2 TX) and Ethernet RMII pins */
+&mac {
+	status = "disabled";
+};
+
+&mdio {
+	status = "disabled";
+};
+
+/*
+ * Remove SPI1 CS on PD14 so PD14 stays exclusively driven by M1_OUT at 200 Hz.
+ * SPI1 physical loopback (PB5 MOSI <-> PA6 MISO) does not need a CS line.
+ */
+&spi1 {
+	/delete-property/ cs-gpios;
+	status = "okay";
+};
+
+/* FDCAN1: local CubeMars QDD driver exchange (1 kHz loopback) */
+&fdcan1 {
+	status = "okay";
+};
+
+/* FDCAN2: backbone channel A (100 Hz loopback) */
+&fdcan2 {
+	pinctrl-0 = <&fdcan2_rx_pb12 &fdcan2_tx_pb13>;
+	pinctrl-names = "default";
+	clocks = <&rcc STM32_CLOCK(APB1_2, 8)>,
+		 <&rcc STM32_SRC_PLL2_Q FDCAN_SEL(2)>;
+	status = "okay";
+};
+
+/* FDCAN3: backbone channel B (100 Hz loopback) */
+&fdcan3 {
+	pinctrl-0 = <&fdcan3_rx_pd12 &fdcan3_tx_pd13>;
+	pinctrl-names = "default";
+	clocks = <&rcc STM32_CLOCK(APB1_2, 8)>,
+		 <&rcc STM32_SRC_PLL2_Q FDCAN_SEL(2)>;
+	status = "okay";
+};
+
+/*
+ * Keep PLL2 VCO within STM32H723 VCOH range (192-960 MHz):
+ *   8 MHz HSE / 2 * 60 = 240 MHz VCO -> /3 = 80 MHz for FDCAN1/2/3 (PLL2_Q).
+ */
+&pll2 {
+	div-m = <2>;
+	mul-n = <60>;
+	div-p = <3>;
+	div-q = <3>;
+	div-r = <3>;
+	clocks = <&clk_hse>;
+	status = "okay";
+};
+
+/*
+ * ADC1: V_bus divider analog channel (PA3 / A0, INP15)
+ * SYNC clock (275 MHz HCLK / (4 * 2) = 34.375 MHz) with 811 ticks (~23.6 us).
+ */
+&adc12_common {
+	st,adc-clock-source = "SYNC";
+	st,adc-prescaler = <4>;
+	status = "okay";
+};
+
+&adc1 {
+	pinctrl-0 = <&adc1_inp15_pa3>;
+	pinctrl-names = "default";
+	status = "okay";
+};

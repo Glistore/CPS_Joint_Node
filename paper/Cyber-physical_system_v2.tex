@@ -1,0 +1,513 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,automata}
+
+% Marker for information still to be supplied by the authors
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+% Includes the figure if the file exists; otherwise draws a framed placeholder
+\newcommand{\figorbox}[3]{\IfFileExists{#1}{\includegraphics[width=#2]{#1}}{\fbox{\parbox[c][3.0cm][c]{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{\centering\tbd{#3}}}}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{A Cyber-Physical Joint Node Architecture for Distributed Control of Lower-Limb Exoskeletons\thanks{This work was supported by FAPESP through CTECVIDA (Grant 2024/01120-4) and MSc Grant 2025/20632-9.}}
+
+\author{\IEEEauthorblockN{Henrique Barros Sim\~oes}
+\IEEEauthorblockA{\textit{Dept. of Mechatronics Engineering}\\
+\textit{and Mechanical Systems}\\
+\textit{University of S\~ao Paulo (USP)}\\
+S\~ao Paulo, Brazil \\
+hbsimoes@usp.br}
+\and
+\IEEEauthorblockN{Leonardo Monteiro Mazzariol}
+\IEEEauthorblockA{\textit{Dept. of Mechatronics Engineering}\\
+\textit{and Mechanical Systems}\\
+\textit{University of S\~ao Paulo (USP)}\\
+S\~ao Paulo, Brazil \\
+lmmazzariol@usp.br}
+\and
+\IEEEauthorblockN{Arturo Forner-Cordero}
+\IEEEauthorblockA{\textit{Dept. of Mechatronics Engineering}\\
+\textit{and Mechanical Systems}\\
+\textit{University of S\~ao Paulo (USP)}\\
+S\~ao Paulo, Brazil \\
+aforner@usp.br}
+}
+
+\maketitle
+
+\begin{abstract}
+In a powered lower-limb exoskeleton, the controller, the mechanical structure and the user's limb are closed in the same feedback loop, so a timing fault in the electronics becomes a mechanical event at the joint. This paper describes a joint node that encapsulates sensing, actuation and low-level control of one degree of freedom, treating the exoskeleton as a human-in-the-loop cyber-physical system (CPS). The node is built on an STM32H723 microcontroller running the Zephyr real-time operating system. It commands a CubeMars quasi-direct-drive actuator with a 9:1 planetary reduction through a local CAN FD link at 1~kHz and closes an impedance loop at 200~Hz from local encoder, torque and inertial measurements. The nodes exchange data with a supervisory computer through two redundant CAN FD channels monitored by heartbeat, and a central power board with a battery management system supports battery hot-swap. Task priorities follow rate-monotonic assignment, and a node state machine, modeled as timed automata, defines degraded and safe-stop modes; in safe-stop, the joint holds its position if loaded and is damped if unloaded. Before fabrication, the analog and power blocks of the node board were simulated in SPICE. The simulation showed that the torque input saturated the analog-to-digital converter at full scale and that the analog-supply filter resonated with a gain of 18.6~dB; both were corrected in a revised board. Exhaustive timed-automata verification in UPPAAL confirmed deadlock freedom and bounded safe-stop reaction, while revealing a concurrent dual-channel fault case that bypasses degraded mode. Preliminary two-board microcontroller bench tests (with internal CAN FD loopback, physical SPI loopback and hardware timer capture over 10,000 cycles) measured worst-case rate-monotonic utilization of 36.1\%, zero missed 1~kHz frames in 30,837 cycles, and control release jitter within 65.6~$\mu$s idle and 62.2~$\mu$s loaded; actuator torque tracking, transparency and battery hot-swap are left as future work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cyber-physical systems, human-in-the-loop, exoskeleton, distributed control, Zephyr RTOS, quasi-direct drive, CAN FD.
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+
+Lower-limb exoskeletons have been developed for gait rehabilitation and for assistance in daily activities, and their mechanical design and control strategies have been extensively reviewed~\cite{Shi2019,Rupal2017,Baud2021}. Access to such devices, however, remains limited. Assistive technology provision depends on availability and affordability~\cite{deWitte2018}, and most commercial exoskeletons are closed systems whose hardware and software cannot be inspected or adapted to a specific user or research question.
+
+Open frameworks reduce this barrier. OpenExo, for instance, makes the software, electronics, hardware and control schemes of a modular untethered exoskeleton freely available~\cite{Williams2025}. The electronic and communication architecture, however, still determines what a given platform can guarantee at the joint. In a centralized architecture, one processing unit reads all sensors, executes high-level functions such as gait-phase detection and trajectory generation, and computes the commands of every actuator. The number of signals to be sampled and the number of actuators to be commanded grow with the degrees of freedom, and the low-level loop inherits any delay of the high-level software. Modular alternatives have been reported, such as a middleware that exchanges data locally within a control module and globally between modules of an upper-limb exoskeleton~\cite{Strzelczyk2022}, and dedicated circuit designs for soft lower-limb exoskeletons~\cite{Cao2022}.
+
+The problem can be stated in the terms of cyber-physical systems. A CPS integrates computation and physical processes, usually through feedback loops in which each affects the other~\cite{Lee2008}. In such systems the time at which a computation completes is part of its correctness, and Lee argues that abstractions based only on method calls and threads do not capture this property~\cite{Lee2008}. An exoskeleton is, in addition, a human-in-the-loop CPS~\cite{Schirner2013}: the user is simultaneously part of the controlled plant and the source of the intended motion. Hence, a missed deadline in the joint controller is not only a performance loss but an interaction force applied to a person.
+
+The present study addresses the low-level layer of this system. A joint node is proposed that executes sensing, actuation and impedance control of one degree of freedom independently of the supervisory computer, which is outside the scope of this paper. The contributions are:
+\begin{enumerate}
+    \item a layered CPS description of the exoskeleton, stating the timing contract between the physical, node, network and supervisory layers;
+    \item the design of a joint node based on an STM32 microcontroller, the Zephyr RTOS and a locally mounted quasi-direct-drive (QDD) actuator commanded over CAN FD at 1~kHz;
+    \item a rate-monotonic task set with an explicit schedulability condition, and a node state machine that defines degraded and load-dependent safe-stop behavior, formalized as timed automata with verifiable timing properties;
+    \item a redundant dual-channel CAN FD backbone and a power board with battery management and hot-swap capability;
+    \item the node board and its circuit-level verification in SPICE, which led to a revised board before fabrication;
+    \item a bench validation protocol with quantitative metrics for each of these functions.
+\end{enumerate}
+Microcontroller-level timing, jitter and state-machine metrics (M1, M2, M5 and M6) were evaluated on a two-board bench setup, whereas actuator- and power-board metrics (M3, M4 and M7) are left as future work; Section~\ref{sec:validation} presents the protocol and these preliminary results.
+
+%======================================================================
+\section{Background and Related Work}
+%======================================================================
+
+\subsection{Human-in-the-Loop CPS and Timed Models}
+
+Because the physical components of a CPS impose safety and reliability requirements that differ from general-purpose computing~\cite{Lee2008}, timing must be treated as a design variable rather than as a performance outcome. Human-in-the-loop CPS extend this view to systems in which a person is sensed, interpreted and assisted by the cyber part, with assistive robotics among the motivating applications~\cite{Schirner2013}. In healthcare, Khater~\textit{et al.}~\cite{Khater2024} reviewed CPS applications and identified interoperability, privacy, data security and real-time data processing as challenges with direct consequences for the reliability and safety of medical processes. A rehabilitation exoskeleton belongs to this class of healthcare CPS. The present work addresses real-time processing and safety at the joint level; data security is discussed only where it affects the node (Section~\ref{sec:discussion}).
+
+One way to make timing a design variable is to model the discrete part of the system with timed automata, finite-state machines extended with real-valued clocks whose values constrain the transitions~\cite{Alur1994}. Networks of timed automata can be checked exhaustively against temporal-logic properties with tools such as UPPAAL~\cite{Behrmann2004}, which turns requirements of the form ``the system reacts within a bounded time'' into verifiable statements.
+
+\subsection{Electronic Architectures of Exoskeletons}
+
+Exoskeletons combine actuators, transmissions and a variety of sensors, including encoders, force or torque sensors, inertial units and electromyography~\cite{Tiboni2022}. The low-level control strategies reviewed by Baud~\textit{et al.}~\cite{Baud2021} rely on torque, impedance or admittance loops whose stability depends on sampling period and latency. Two families of interconnection are found in robotic hardware. Fieldbuses such as EtherCAT provide real-time communication with distributed drives and have been described for robotic research platforms~\cite{Langlois2018}. Microcontroller-based nodes, in turn, are often bridged to ROS through micro-ROS, whose default callback scheduling and communication modules were shown to impair timing predictability~\cite{Wang2024}. This observation supports keeping the time-critical loop below the ROS layer.
+
+Fault tolerance is a further requirement. Fabarisov~\textit{et al.}~\cite{Fabarisov2021} describe exoskeletons as complex CPS prone to hardware and software faults and, by injecting sensor freeze, stuck-at-zero and bit-flip faults into a lower-limb exoskeleton model, identified a critical fault duration beyond which the controller could no longer mitigate the fault. The works above describe modular software, open hardware or fault analysis separately. The architecture proposed here states, at the joint level, which loop runs at which rate, which component owns each deadline, and what the joint does when a deadline or a link is lost.
+
+%======================================================================
+\section{CPS Architecture}
+\label{sec:architecture}
+%======================================================================
+
+\subsection{Layers and Timing Contract}
+
+The exoskeleton is organized in four layers (Fig.~\ref{fig:layers}). The \emph{physical layer} comprises the user's limb, the exoskeleton links, the cuffs and the actuator mechanics. The \emph{node layer} contains one joint node per active degree of freedom; each node reads the local sensors, computes the joint command and transmits it to the motor driver. The \emph{network layer} comprises a local CAN FD link between each node and its driver and a backbone that connects all nodes to the supervisory computer. The \emph{supervisory layer} runs ROS~2 and is responsible for gait-phase estimation, user intent detection and trajectory generation.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize,
+    layer/.style={draw, rounded corners=2pt, minimum width=7.6cm, minimum height=0.85cm, align=center},
+    lab/.style={font=\scriptsize\itshape, align=left, anchor=west},
+    >=Stealth]
+\node[layer, fill=gray!10] (sup) at (0,4.2) {\textbf{Supervisory layer} (ROS~2)\\gait phase, intent, trajectories};
+\node[layer, fill=blue!6] (net) at (0,2.8) {\textbf{Network layer}\\dual CAN FD backbone \;$|$\; local CAN FD link};
+\node[layer, fill=green!7] (node) at (0,1.4) {\textbf{Node layer} (STM32 + Zephyr)\\sensing, impedance control at 200 Hz};
+\node[layer, fill=orange!10] (phy) at (0,0) {\textbf{Physical layer}\\limb, links, cuffs, QDD actuator};
+\draw[->] ([xshift=-1.2cm]sup.south) -- node[left, font=\scriptsize]{$\theta_d, K, B, \tau_{ff}$} ([xshift=-1.2cm]net.north);
+\draw[->] ([xshift=1.2cm]net.north) -- node[right, font=\scriptsize]{state, events} ([xshift=1.2cm]sup.south);
+\draw[->] ([xshift=-1.2cm]node.south) -- node[left, font=\scriptsize]{$\tau_{cmd}$ @ 200 Hz} ([xshift=-1.2cm]phy.north);
+\draw[->] ([xshift=1.2cm]phy.north) -- node[right, font=\scriptsize]{$\theta, \dot\theta, \tau_s$, IMU} ([xshift=1.2cm]node.south);
+\draw[<->] (net.south) -- (node.north);
+\end{tikzpicture}
+\caption{Layered CPS view of the exoskeleton. Supervisory commands are best effort; the node layer owns the hard deadlines of the joint loop.}
+\label{fig:layers}
+\end{figure}
+
+The layers are separated by a timing contract. The supervisory layer sends the desired joint angle $\theta_d$, its rate $\dot{\theta}_d$, the impedance parameters $K$ and $B$, and a feedforward torque $\tau_{ff}$. These messages are treated as best effort: their arrival period may vary, and the node always uses the most recent valid set. The node computes, at a fixed period $T_c = 5$~ms (200~Hz),
+\begin{equation}
+\tau_{cmd} = K\,(\theta_d - \theta) + B\,(\dot{\theta}_d - \dot{\theta}) + \tau_{ff} + \hat{\tau}_g ,
+\label{eq:impedance}
+\end{equation}
+where $\theta$ and $\dot{\theta}$ are the measured joint angle and velocity, and $\hat{\tau}_g$ is the gravity compensation torque estimated from the segment orientation given by the inertial measurement unit (IMU). The command $\tau_{cmd}$ is the torque requested at the joint output, after the 9:1 reduction; the driver converts it into the motor current setpoint $i^{*} = \tau_{cmd}/(N k_t)$, where $N = 9$ is the gear ratio and $k_t$ is the motor torque constant. The motor driver closes the current loop internally and receives $\tau_{cmd}$ over the local link at $T_d = 1$~ms (1~kHz). Between two control updates, the last $\tau_{cmd}$ is held, so each control output is transmitted in five consecutive driver frames, which also return the motor-side position, velocity and current. With this separation, a delay of the supervisory computer changes how recent the reference is, but does not change the period at which the joint is controlled.
+
+\subsection{Distributed Topology}
+
+Each active degree of freedom carries its own node, mounted at the joint together with the actuator (Fig.~\ref{fig:topology}). The nodes are connected to the supervisory computer by two independent CAN FD channels, A and B, described in Section~\ref{sec:network}. Power is distributed from a central power board in a star configuration, so that the energy path and the data path do not share a single point of failure.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw, rounded corners=2pt, minimum width=1.3cm, minimum height=0.7cm, align=center},
+    drv/.style={draw, minimum width=1.3cm, minimum height=0.6cm, align=center, fill=gray!8, font=\scriptsize},
+    jn/.style={circle, fill, inner sep=0pt, minimum size=2.4pt},
+    >=Stealth]
+\node[box, fill=gray!12, minimum width=2.4cm] (sup) at (-1.8,2.7) {Supervisory\\computer (ROS 2)};
+\node[box, fill=yellow!15, minimum width=2.2cm] (pwr) at (2.4,2.7) {Power board\\BMS + hot-swap};
+\foreach \i/\x/\lbl in {1/-2.7/Node 1, 2/-0.9/Node 2, 3/0.9/Node 3, 4/2.9/Node $N$} {
+  \node[box, fill=green!8] (n\i) at (\x,0.9) {\lbl};
+  \node[drv] (d\i) at (\x,-0.4) {Driver\\+ QDD};
+  \draw[<->] (n\i) -- node[right, font=\tiny]{CAN FD} (d\i);
+}
+\node at (1.9,0.9) {$\cdots$};
+% backbone A and B
+\coordinate (LA) at (0,1.75);
+\coordinate (LB) at (0,1.55);
+\draw[blue, thick] (-3.5,1.75) -- (3.7,1.75) node[right, font=\scriptsize]{A};
+\draw[blue!60, thick, dashed] (-3.5,1.55) -- (3.7,1.55) node[right, font=\scriptsize]{B};
+% node taps: B is reached directly; the A tap crosses B through a gap
+\foreach \i in {1,2,3,4} {
+  \coordinate (a\i) at ($(n\i.north)+(-0.15,0)$);
+  \coordinate (b\i) at ($(n\i.north)+(0.15,0)$);
+  \fill[white] ($(a\i |- LB)+(-0.07,-0.08)$) rectangle ($(a\i |- LB)+(0.07,0.08)$);
+  \draw[blue] (a\i) -- (a\i |- LA);
+  \node[jn, blue] at (a\i |- LA) {};
+  \draw[blue!60, dashed] (b\i) -- (b\i |- LB);
+  \node[jn, blue!60] at (b\i |- LB) {};
+}
+% supervisor taps: A is reached directly; the B tap crosses A through a gap
+\coordinate (sa) at ($(sup.south)+(-0.2,0)$);
+\coordinate (sb) at ($(sup.south)+(0.2,0)$);
+\draw[blue] (sa) -- (sa |- LA);
+\node[jn, blue] at (sa |- LA) {};
+\fill[white] ($(sb |- LA)+(-0.07,-0.08)$) rectangle ($(sb |- LA)+(0.07,0.08)$);
+\draw[blue!60, dashed] (sb) -- (sb |- LB);
+\node[jn, blue!60] at (sb |- LB) {};
+% power star
+\foreach \i in {1,2,3,4} {
+  \draw[orange!80!black, ->] (pwr.east) -- ++(0.8,0) |- ($(d\i.south)+(0,-0.25)$) -- (d\i.south);
+}
+\end{tikzpicture}
+\caption{Distributed topology. Each joint node commands its driver through a local CAN FD link and connects to the supervisory computer through two independent backbone channels (A, solid; B, dashed). Power is routed from the power board to each joint in a star configuration.}
+\label{fig:topology}
+\end{figure}
+
+%======================================================================
+\section{Joint Node Design}
+\label{sec:node}
+%======================================================================
+
+\subsection{Microcontroller}
+
+The architecture imposes a minimum peripheral set on the microcontroller: one CAN FD controller for the local link and two for the backbone channels, direct memory access (DMA) channels for the sensor interfaces, and a floating-point unit for evaluating (\ref{eq:impedance}) and the orientation filter within the control period. The STM32H723VET6 meets this set with three CAN FD controllers: the first serves the local link, and the second and third serve backbone channels A and B. The device is supported by Zephyr.
+
+\subsection{Actuation: Local Quasi-Direct Drive}
+
+The location of the motor determines the transmission between motor and joint. Placing the motors near the pelvis and transmitting force through Bowden cables reduces the mass carried by the distal segments. However, friction-induced nonlinearity of the cable and gearbox backlash produce hysteresis that complicates precise tracking~\cite{Shi2022}. In a direct comparison of ankle exoskeletons that differed only in motor location, waist-mounted motors with Bowden cables and shank-mounted motors resulted in no statistical difference in metabolic cost of transport, and shank-mounted motors were preferred by most participants in both the cerebral palsy and unimpaired groups~\cite{Fang2025}. This result does not settle the question for the knee or hip, but it indicates that the added distal mass is not necessarily the dominant factor.
+
+The present architecture adopts local actuation in order to keep the plant between $\tau_{cmd}$ and the joint torque as simple as possible. The QDD concept combines a high torque-density motor with a low reduction ratio, so that the transmission remains backdrivable and the motor current is a usable estimate of output torque~\cite{Gealy2019}. In a knee exoskeleton based on this concept, Yu~\textit{et al.}~\cite{Yu2019} reported a resistive torque of 0.5~N\,m under zero-torque tracking control. The nodes use CubeMars AK and AKE series motors with an integrated 9:1 planetary stage. The AK series has an embedded driver, whereas the AKE series, intended for exoskeleton applications, is paired with the external CubeMars Driver Board V3.0. Both are operated in current (torque) mode. The planetary stage reduces but does not eliminate backlash; its effect is observable through the two encoders described below.
+
+\subsection{Sensing}
+
+Each node acquires its own sensors, so the supervisory computer never polls individual devices~\cite{Tiboni2022}:
+\begin{itemize}
+    \item \textbf{Joint kinematics:} the motor-side position from the driver and an output-side magnetic encoder read over SPI. Dividing the motor-side angle by the 9:1 ratio and subtracting the output angle gives an estimate of transmission deflection and backlash.
+    \item \textbf{Interaction torque:} a torque sensor between the actuator output and the exoskeleton link measures the torque $\tau_s$ transmitted to the limb, independently of the motor current estimate. Its conditioning module delivers 0--5~V to an analog input of the node.
+    \item \textbf{Segment orientation:} an IMU on the node (LSM6DSV32X, on SPI) estimates the orientation of the segment, used to compute $\hat{\tau}_g$ in (\ref{eq:impedance}).
+\end{itemize}
+The sampling rates of the IMU and of the torque sensor are set to 500~Hz ($T_2 = 2$~ms) in the microcontroller bench implementation (above the 200~Hz control rate); target-board rates will be tuned with the physical sensors.
+
+\subsection{Node Board}
+\label{sec:board}
+
+The node is implemented on a two-layer board of $82 \times 62$~mm with components on one face (Fig.~\ref{fig:board}). A 12--48~V input from the power board passes through a reverse-polarity Schottky diode (B1100) and a transient-voltage suppressor (SMBJ58A) to a synchronous buck converter (LM5164) that produces 5~V. A linear regulator (LD1117) derives 3.3~V, and the analog supply VDDA of the microcontroller is filtered from the 3.3~V rail by a ferrite bead and a capacitor. Three CAN FD transceivers (MCP2562FD) serve the local link and the two backbone channels; the 120~$\Omega$ terminations of the backbone are solder jumpers, closed only on the nodes at the ends of the bus. The two torque inputs are scaled from 0--5~V to the ADC range by a resistive divider, filtered by an RC network and clamped by Schottky diodes. The undervoltage output of the BMS enters a dedicated input, which implements the UV transition of Fig.~\ref{fig:fsm} without passing through the backbone.
+
+Two versions of the board are shown in Fig.~\ref{fig:board}. The initial board was revised after the circuit simulation described in Section~\ref{sec:spice}; the differences are listed in Table~\ref{tab:revision}.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.485\textwidth}\centering
+\figorbox{figs/board_initial_top.png}{\linewidth}{Initial board}\\[2pt]
+{\footnotesize (a)}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}\centering
+\figorbox{figs/board_revised_top.png}{\linewidth}{Revised board (after SPICE)}\\[2pt]
+{\footnotesize (b)}
+\end{minipage}
+\caption{Top copper layer of the node board ($82 \times 62$~mm). (a)~Initial board. (b)~Revised board after the circuit simulation, with R24/R26 and C21 changed, R31 added and the LPS22DF sensor included (Table~\ref{tab:revision}).}
+\label{fig:board}
+\end{figure*}
+
+%======================================================================
+\section{Software, Timing and Safety}
+\label{sec:software}
+%======================================================================
+
+\subsection{Task Set and Rate-Monotonic Priorities}
+
+Zephyr provides a preemptive, priority-based kernel with cooperative and preemptible threads~\cite{Eliasz2024}. The node software is divided into four periodic threads (Table~\ref{tab:tasks}). Priorities are assigned by the rate-monotonic rule, in which a shorter period gives a higher priority~\cite{Liu1973}. Consequently, the 1~kHz driver exchange runs above the 200~Hz control thread. This order does not reduce the importance of the control law: the exchange thread only copies the most recent $\tau_{cmd}$ into a frame and stores the returned motor state, so it is short and has the tightest deadline.
+
+For $n$ independent periodic tasks with worst-case execution times $C_i$ and periods $T_i$, Liu and Layland~\cite{Liu1973} showed that rate-monotonic scheduling meets all deadlines if
+\begin{equation}
+U = \sum_{i=1}^{n} \frac{C_i}{T_i} \;\le\; n\left(2^{1/n} - 1\right),
+\label{eq:rm}
+\end{equation}
+which gives $U \le 0.757$ for $n = 4$. The condition is sufficient, not necessary; a task set that exceeds the bound must be checked by response-time analysis. Cycle-accurate execution times $C_i$ were measured on an STM32H723ZGT6 (550~MHz, \texttt{DWT->CYCCNT}) running Zephyr~4.5.0 with internal CAN FD loopback, physical SPI1 loopback, and an 811-cycle ADC1 conversion ($\approx 23.6~\mu$s at 34.375~MHz synchronous ADC clock); Table~\ref{tab:tasks} reports the loaded mode (8$\times$64-byte CAN FD backbone bursts per 10~ms cycle plus floating-point workload). In this configuration $U_{\mathrm{avg}} = 0.086$ and $U_{\mathrm{wcet}} = 0.361 \le 0.757$ ($0.057$ and $0.128$ in idle mode, where $C_4 = 33.6 / 201.9~\mu$s), with zero missed deadlines across all threads. Interrupt service routines of the CAN FD controllers and DMA channels execute at hardware priority and must still be accounted for under full external bus traffic.
+
+\begin{table}[htbp]
+\caption{Periodic Tasks of the Joint Node (Loaded Bench Mode)}
+\label{tab:tasks}
+\centering
+\footnotesize
+\begin{tabular}{@{}clcccl@{}}
+\toprule
+Prio. & Task & $T_i$ (ms) & \multicolumn{2}{c}{$C_i$ avg / max ($\mu$s)} & Function \\
+\midrule
+1 & Driver exch. & 1 & 30.5 & 73.9 & $\tau_{cmd}$ out, motor in \\
+2 & Sensor acq. & 2 & 46.9 & 70.8 & SPI1 loopback, ADC1 \\
+3 & Imp. control & 5 & 1.4 & 1.6 & evaluate (\ref{eq:impedance}), Fig.~\ref{fig:fsm} \\
+4 & Backbone & 10 & 322.6 & 2515.0 & dual CAN FD ch.\ A/B \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The timing quality of the control thread is quantified by the release jitter
+\begin{equation}
+J_k = \left(t_k - t_{k-1}\right) - T_c ,
+\label{eq:jitter}
+\end{equation}
+where $t_k$ is the instant at which the $k$-th control output is written. A bounded $|J_k|$ is the property that a non-real-time supervisory computer cannot provide and that motivates moving the loop to the node.
+
+\subsection{Node State Machine}
+
+The node behavior under faults is defined by the state machine in Fig.~\ref{fig:fsm}. After initialization and sensor self-test, the node waits in STANDBY with zero torque. It enters ACTIVE when the supervisory layer enables it and valid heartbeats are received on both backbone channels. If one channel stops delivering heartbeats for longer than the timeout $T_{hb}$, the node moves to DEGRADED: control continues with references from the remaining channel, and the event is reported to the supervisor. If both channels are lost, or a sensor plausibility check fails, or the power board signals undervoltage, the node enters SAFE-STOP and replaces (\ref{eq:impedance}) by a law that depends on whether the joint is loaded.
+
+Pure damping would dissipate kinetic energy without imposing a position, but it cannot support body weight: if the fault occurs with the knee in stance, damping only slows the collapse. The node therefore classifies the joint as loaded ($\sigma = 1$) or unloaded ($\sigma = 0$) from its own measurements, without the supervisor. The last gait phase received before the fault is combined with the interaction torque, and the joint is taken as loaded if either indicates stance or $|\tau_s| \ge \tau_{st}$; when the two sources disagree, the loaded case is assumed. The safe-stop law is then
+\begin{equation}
+\tau_{cmd} =
+\begin{cases}
+K_s\,(\theta_h - \theta) - B_s\,\dot{\theta}, & \sigma = 1,\\
+-B_s\,\dot{\theta}, & \sigma = 0,
+\end{cases}
+\label{eq:safestop}
+\end{equation}
+where $\theta_h$ is the joint angle at the instant of entry into SAFE-STOP, and $K_s$ and $B_s$ are the holding stiffness and the damping coefficient. In the loaded case, the joint holds the posture in which the fault occurred; in the unloaded case, it is damped without being locked in a posture that could unbalance the user. The node switches from holding to damping when $|\tau_s|$ falls below $\tau_{st}$, which allows the user to unload the limb, for instance with crutches or by sitting. Continuous holding is limited by the motor thermal capacity, so after a maximum holding time $T_{hold}$ the stiffness $K_s$ is reduced gradually to allow a controlled descent. The values of $\tau_{st}$, $K_s$, $B_s$ and $T_{hold}$ will be calibrated on the physical single-joint testbench as part of future work. Faults of the driver or of the output encoder lead to FAULT, in which the driver is disabled and a supervisor reset is required. In this state the joint is backdrivable but unpowered, which is the reason the output encoder, used to measure $\theta$ in (\ref{eq:safestop}), is treated as critical.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    st/.style={draw, rounded corners=3pt, minimum width=1.5cm, minimum height=0.65cm, align=center, inner sep=2pt},
+    lbl/.style={font=\tiny, sloped, inner sep=1.5pt},
+    >=Stealth]
+\node[st, fill=gray!10]   (init)  at (0,0)      {INIT};
+\node[st, fill=gray!10]   (stby)  at (0,-1.4)   {STANDBY\\$\tau=0$};
+\node[st, fill=red!12]    (fault) at (0,-2.9)   {FAULT\\driver off};
+\node[st, fill=green!10]  (act)   at (3.2,-1.4) {ACTIVE\\eq.~(\ref{eq:impedance})};
+\node[st, fill=yellow!15] (deg)   at (6.4,-1.4) {DEGRADED\\one channel};
+\node[st, fill=orange!15] (safe)  at (4.8,-2.9) {SAFE-STOP\\eq.~(\ref{eq:safestop})};
+\draw[->] (init) -- node[font=\tiny, right]{self-test} (stby);
+\draw[->] (stby) -- node[lbl, above]{enable} (act);
+\draw[->] ([yshift=0.12cm]act.east) -- node[lbl, above]{A or B lost} ([yshift=0.12cm]deg.west);
+\draw[->] ([yshift=-0.12cm]deg.west) -- node[lbl, below]{restored} ([yshift=-0.12cm]act.east);
+\draw[->] (act.south) -- node[lbl, above, pos=0.5]{sensor, UV} (safe.north west);
+\draw[->] (deg.south) -- node[lbl, align=center, below, pos=0.5]{both lost,\\sensor, UV} (safe.north east);
+\draw[->] (safe.west) -- node[lbl, below]{driver / encoder fault} (fault.east);
+\draw[->] ([yshift=0.15cm]safe.west) -- node[lbl, above, pos=0.75]{$\dot\theta \approx 0$} (stby.south east);
+\end{tikzpicture}
+\caption{Node state machine. UV: undervoltage signaled by the power board. In SAFE-STOP the joint holds its position if loaded and is damped if unloaded, according to (\ref{eq:safestop}).}
+\label{fig:fsm}
+\end{figure}
+
+The timeout $T_{hb}$ is the time during which a lost link is tolerated before the joint behavior changes. Rather than being set arbitrarily, its final value will be derived from a fault-duration analysis such as that of Fabarisov~\textit{et al.}~\cite{Fabarisov2021} as part of future work; a provisional value of $T_{hb} = 30$~ms is adopted for the formal verification in Section~\ref{sec:formal}.
+
+\subsection{Formal Model and Verification}
+\label{sec:formal}
+
+The state machine in Fig.~\ref{fig:fsm} is a design intention; whether the implemented timeouts produce the intended reactions is a separate question. To answer it, the discrete part of the node is modeled as a network of timed automata~\cite{Alur1994} in UPPAAL~\cite{Behrmann2004}. The network comprises four automata:
+\begin{itemize}
+    \item \emph{Node}, with the six states of Fig.~\ref{fig:fsm};
+    \item \emph{ChannelA} and \emph{ChannelB}, which deliver heartbeats with period $T_{h}$ and may fail at any time, so that every interleaving of failures is explored;
+    \item \emph{Monitor}, with one clock per channel, reset on each heartbeat and compared with $T_{hb}$;
+    \item \emph{Control}, with a clock $c$ and invariant $c \le T_c$, which releases the control task and is the only automaton allowed to change the applied law.
+\end{itemize}
+A fifth, observer automaton with clock $z$ is reset when the second channel fails and stops when Node enters SAFE-STOP. The requirements are written as queries in the subset of timed computation tree logic accepted by UPPAAL~\cite{Behrmann2004}:
+\begin{align}
+&\mathrm{A}\square\; \neg\,\mathit{deadlock} \label{eq:p1}\\
+&\mathrm{A}\square\; (\mathit{Obs.waiting} \Rightarrow z \le T_{hb} + T_c) \label{eq:p2}\\
+&\mathrm{A}\square\; \neg\,(\mathit{Node.SafeStop} \wedge \mathit{oneChannelOnly}) \label{eq:p3}\\
+&(\mathit{Node.Active} \wedge \mathit{ChA.down}) \leadsto \mathit{Node.Degraded} \label{eq:p4}
+\end{align}
+Property (\ref{eq:p1}) excludes states with no enabled transition. Property (\ref{eq:p2}) states that the safe-stop law is applied at most $T_{hb} + T_c$ after both channels are lost, which is the criterion used for metric M6. Property (\ref{eq:p3}) states that the loss of a single channel, with no sensor or supply fault, never causes SAFE-STOP. Property (\ref{eq:p4}) states that the loss of channel A from ACTIVE always leads to DEGRADED; in the model, \emph{oneChannelOnly} is a Boolean expression over the channel and fault variables.
+
+Exhaustive verification in UPPAAL~5.0.0 with $T_c = 5$~ms, $T_h = 10$~ms and a provisional $T_{hb} = 30$~ms ($C_{\mathrm{exec}} = 0$) satisfied (\ref{eq:p1})--(\ref{eq:p3}) across 318 stored states (337, 1,409 and 337 explored states, respectively), and reachability checks confirmed that \emph{Active}, \emph{Degraded} and \emph{SafeStop} are all reachable. Property (\ref{eq:p4}), however, was not satisfied (counterexample found in 18 states): if channel~B fails simultaneously or before the node finishes transitioning to DEGRADED, the node moves directly from ACTIVE to SAFE-STOP. The safety-consistent refinement $(\mathit{Node.Active} \wedge \mathit{ChA.down}) \leadsto (\mathit{Node.Degraded} \vee \mathit{Node.SafeStop})$ was satisfied (318 stored, 446 explored states).
+
+The model covers the discrete logic and the timing of the node. It does not include the joint dynamics or the user, so it cannot show that (\ref{eq:safestop}) keeps the user stable; it only shows that the law is applied within the specified time. The idealized model sets $C_{\mathrm{exec}} = 0$; inserting the measured $C_i$ bounds from Table~\ref{tab:tasks} into transition guards is straightforward because $\sum C_i < T_c$.
+
+%======================================================================
+\section{Network and Power}
+\label{sec:network}
+%======================================================================
+
+\subsection{Local Link to the Driver}
+
+Each node is connected to its motor driver by a dedicated point-to-point CAN FD link. Because the link is not shared, its latency depends only on the frame length and bit rates, and the 1~kHz exchange does not compete with traffic from other joints.
+
+\subsection{Redundant Backbone}
+
+A ring topology, in which frames are rerouted in the opposite direction after a cable failure, is native to fieldbuses with ring redundancy such as EtherCAT, but not to CAN, which is a multi-master bus with priority-based arbitration. The backbone is therefore implemented as two independent CAN FD channels, A and B, with separate transceivers and cabling routed along different paths. Every frame is published on both channels and carries a sequence counter; the receiver accepts the first valid copy and discards the duplicate. Each channel has its own heartbeat, so the loss of one channel is detected within $T_{hb}$ and leads to DEGRADED without interrupting the control loop.
+
+This arrangement covers failures of a cable, connector or transceiver. It does not cover a node that transmits erroneous but well-formed frames, since the same firmware drives both channels; CAN error confinement isolates electrical faults but not semantically wrong messages. A ring-redundant fieldbus such as EtherCAT would provide cable redundancy natively~\cite{Langlois2018}, at the cost of a dedicated slave controller in each node. The worst-case backbone latency depends on bus load and frame priorities and will be obtained by response-time analysis once the message set is fixed.
+
+\subsection{Power Board, BMS and Hot-Swap}
+
+A central power board distributes energy to all joints. Its battery management system (BMS) monitors cell voltages, current and temperature, and its undervoltage output is read by every node (Fig.~\ref{fig:fsm}). The board allows a depleted battery to be replaced without switching off the nodes or the drivers. During the swap, the bus is supplied by a capacitive buffer. If the load power $P$ is approximately constant during the swap interval $t_{sw}$, an energy balance between the nominal voltage $V_0$ and the minimum admissible voltage $V_{min}$ gives the required capacitance
+\begin{equation}
+C \ge \frac{2\,P\,t_{sw}}{V_0^2 - V_{min}^2},
+\label{eq:holdup}
+\end{equation}
+where $V_{min}$ is the highest brown-out threshold among the drivers and microcontroller supplies. Since $C$ grows linearly with $P$, a manual swap lasting seconds can be supported only at low load. The input capacitors of the node board alone keep the node powered for 27~ms at 2~W and 13.5~ms at 4~W (Section~\ref{sec:spice}); this interval is two orders of magnitude shorter than a manual swap, so the buffer must be on the power board. Hot-swap should therefore be allowed in STANDBY or with the user seated, and the supervisory layer should enforce this condition. Experimental characterization of $V_0$, $V_{min}$ and $t_{sw}$ on the fabricated power board is left as future work.
+
+%======================================================================
+\section{Circuit-Level Verification of the Node Board}
+\label{sec:spice}
+%======================================================================
+
+An error in the power or analog blocks of the board is found only after fabrication if it is not simulated before. The initial board was therefore simulated in ngspice~\cite{ngspice}, block by block, before fabrication. Five blocks were analyzed: the 5~V buck converter, the input protection, the 3.3~V regulator with the VDDA filter, the torque input with the ADC sampling circuit, and the CAN FD bus. The digital devices have no useful SPICE model and were not simulated. The buck converter was represented by a behavioral constant-on-time model built from the LM5164 datasheet, because the manufacturer model is encrypted for PSpice. The CAN transceivers were represented by sources with typical rise and fall times, because only IBIS models are available. Layout parasitics were not included. The results are summarized in Table~\ref{tab:spice}.
+
+\begin{table*}[htbp]
+\caption{Circuit Simulation of the Initial Node Board}
+\label{tab:spice}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{1.6cm}p{3.3cm}p{6.5cm}p{5.4cm}@{}}
+\toprule
+Block & Case & Result & Action \\
+\midrule
+Buck 5 V & $V_{in}$ = 12, 24, 48 V & $V_{out}$ = 5.03--5.06 V; ripple 4.2--7.1 mV$_{pp}$; $f_{sw}$ = 302--314 kHz & none \\
+ & load step 0.35 $\to$ 0.6 A & undershoot 17--18 mV & none \\
+ & feedback ripple at 12 V & 16 mV (12 mV minimum, $\approx$20 mV typical) & R6: 180 $\to$ 150 k$\Omega$ only for a 12 V supply \\
+Input & surge of 80 V for 2 ms & $V_{in}$ clamped at 78.5 V; 0.5 J in the TVS, close to its rating & clamp regeneration on the power board \\
+ & reverse polarity & 0 V on the board & none \\
+ & battery removal & hold-up of 27 ms at 2 W, 13.5 ms at 4 W & buffer on the power board \\
+LDO 3.3 V & load step 150 $\to$ 300 mA & undershoot 16 mV; 0.53 W dissipated at 300 mA & none \\
+VDDA filter & small signal & resonance of $+18.6$ dB at 145 kHz & C21: 1 $\to$ 4.7 $\mu$F with 0.47 $\Omega$ in series \\
+Torque input & 5.05 V at full scale & 3.31 V at the ADC pin, above $V_{REF} \approx 3.29$ V & R24, R26: 2 $\to$ 1.8 k$\Omega$ \\
+ & ADC sampling of the 10 nF filter & error up to 25 LSB for short sampling times & sampling time $\ge$ 25 $\mu$s (16 bit) \\
+CAN FD & 7 nodes, 2.8 m of cable & open eye up to 8 Mbit/s; margin lost without termination & terminate both ends of each channel \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The buck converter, the input protection and the 3.3~V regulator met their requirements without changes. Two results, however, affect the measurement of the interaction torque $\tau_s$, which the node uses in (\ref{eq:safestop}) to classify the joint as loaded and in metrics M3 and M4. First, the divider of 1~k$\Omega$ and 2~k$\Omega$ maps the 5.05~V full-scale output of the torque module to 3.31~V, which exceeds the ADC reference of about 3.29~V. The upper end of the torque range is therefore clipped. Changing the lower resistor to 1.8~k$\Omega$ maps the same output to 3.19~V (Fig.~\ref{fig:spice}a). Second, the ferrite bead and the 1~$\mu$F capacitor of the VDDA filter form a lightly damped resonance with a gain of $+18.6$~dB at 145~kHz. Supply noise in this band would reach the ADC reference amplified by a factor of up to 8.5. A 4.7~$\mu$F capacitor in series with 0.47~$\Omega$ reduces the peak to $+1.9$~dB at 57~kHz, or $+3.1$~dB when the capacitance loss of the ceramic capacitor under bias is included (Fig.~\ref{fig:spice}b). The damping has a cost at high frequency: the series resistor limits the attenuation above about 400~kHz, which falls from $-54$~dB to $-38$~dB at 3~MHz. At the switching frequency of the buck converter, near 300~kHz, the attenuation is practically unchanged ($-10.3$~dB before and $-11.7$~dB after), so the trade-off favors the revised network.
+
+A third result concerns the firmware rather than the board. The 4~pF sampling capacitor of the ADC draws charge from the 10~nF filter capacitor of the torque input, and with short sampling times the error reaches 25~LSB. A sampling time of at least 25~$\mu$s at 16~bits, or 8~$\mu$s at 12~bits, keeps the error within the resolution. This time enters the execution time of the sensor acquisition task in Table~\ref{tab:tasks}, which shows how a circuit constant propagates to the schedulability condition (\ref{eq:rm}).
+
+\begin{figure}[htbp]
+\centering
+\figorbox{figs/spice_torque_input.png}{\linewidth}{(a) ADC pin voltage versus torque-module output,\\initial (2 k$\Omega$) and revised (1.8 k$\Omega$) divider, with $V_{REF}$}\\
+{\footnotesize (a)}\\[4pt]
+\figorbox{figs/spice_vdda_filter.png}{\linewidth}{(b) $|V_{DDA}/V_{3V3}|$ versus frequency,\\initial and revised VDDA filter}\\
+{\footnotesize (b)}
+\caption{Circuit simulation of the torque measurement path. (a)~Voltage at the ADC pin as a function of the torque-module output for the initial and revised dividers; the dashed line is the ADC reference. (b)~Transfer function of the VDDA filter for the initial and revised capacitor networks.}
+\label{fig:spice}
+\end{figure}
+
+The revised board applies these changes (Table~\ref{tab:revision}). Between the two versions, a barometric pressure sensor (LPS22DF) was also added, independently of the simulation, which explains the local routing differences visible in Fig.~\ref{fig:board}. Placing R31 required rerouting three signal traces near the microcontroller.
+
+\begin{table}[htbp]
+\caption{Changes from the Initial to the Revised Board}
+\label{tab:revision}
+\centering
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Part & Initial & Revised & Reason \\
+\midrule
+R24, R26 & 2 k$\Omega$ & 1.8 k$\Omega$ & ADC full scale \\
+C21 & 1 $\mu$F & 4.7 $\mu$F & VDDA resonance \\
+R31 & -- & 0.47 $\Omega$ & damping of C21 \\
+U8 & -- & LPS22DF & not from simulation \\
+Components & 104 & 108 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These simulations verify the circuits against their datasheet models, not the board. The buck converter model is behavioral, the transceiver model is idealized, and the CAN line is lossless, so the eye opening at 5--8~Mbit/s is an optimistic estimate; the limit at these rates is set by the transceiver delays and has to be confirmed on the bench. In addition, a short circuit of the torque cable to the 24~V or 48~V supply is clamped before the microcontroller, but the 0603 series resistor of that input dissipates beyond its rating above about 14~V. This matters only if the torque harness is routed together with the supply cables.
+
+%======================================================================
+\section{Validation Protocol and Results}
+\label{sec:validation}
+%======================================================================
+
+The target protocol uses a testbench with a single active joint simulating a knee, equipped with one node, a CubeMars AKE motor and the complete sensor suite. Seven metrics are defined (Table~\ref{tab:kpi}). Before actuator and custom PCB integration, timing, loopback communications and state-machine metrics (M1, M2, M5 and M6) were evaluated on a two-board microcontroller bench using two NUCLEO-H723ZG boards: the first runs the Zephyr~4.5.0 node firmware with internal CAN FD loopback (\texttt{FDCAN1/2/3}) and a physical SPI1 jumper loopback (\texttt{PB5}--\texttt{PA6}), while the second runs a bare-metal 32-bit hardware input-capture timer (\texttt{TIM2} at 200~MHz, 5~ns resolution, crystal-referenced via 8~MHz ST-LINK MCO) sampling the 200~Hz control-output toggle pin (\texttt{PD14}) over $N = 10{,}000$ cycles per mode.
+
+\begin{enumerate}
+    \item \textbf{Control period and jitter.} A GPIO pin is toggled when each control output is written, and its edges are recorded with a 200~MHz hardware capture timer over $N = 10{,}000$ cycles. The distribution of $J_k$ in (\ref{eq:jitter}) and $\max|J_k|$ are reported, with and without backbone traffic.
+    \item \textbf{Driver exchange.} Frame counters on the 1~kHz local CAN FD link (evaluated in loopback on the pre-actuator bench) verify zero missed 1~ms deadlines.
+    \item \textbf{Torque tracking.} Step and sinusoidal torque references across representative gait frequencies will be applied with the output locked and with a passive load once the physical actuator is integrated (future work). The root-mean-square error between commanded and measured torque, $e_{\mathrm{RMS}} = \sqrt{\tfrac{1}{M}\sum_{k}(\tau_{cmd,k}-\tau_{s,k})^2}$, where $\tau_s$ is the torque-sensor reading, and the $-3$~dB bandwidth will be reported.
+    \item \textbf{Torque transparency.} With the joint driven by hand and $\tau_{cmd} = 0$, the torque estimated from the motor current, $\hat{\tau}_m = N k_t\, i$, will be compared with $\tau_s$. The residual torque in this condition measures the backdrivability of the actuator, and the difference $\hat{\tau}_m - \tau_s$ indicates how far the current can replace the torque sensor.
+    \item \textbf{Channel failover.} Channel A timeout is injected while the node is in ACTIVE. Entry into DEGRADED is verified, and control deadlines are checked during the transition.
+    \item \textbf{Safe-stop reaction.} Both channels are dropped simultaneously under loaded ($\sigma = 1$) and unloaded ($\sigma = 0$) states, recording the transition to SAFE-STOP and the subsequent torque ramp-down or cut.
+    \item \textbf{Hot-swap rail stability.} The supply rail will be recorded with an oscilloscope during a battery swap in STANDBY and under a constant joint load. The minimum rail voltage will be compared with $V_{min}$, and node resets counted.
+\end{enumerate}
+
+\begin{table}[htbp]
+\caption{Validation Metrics, Criteria and Preliminary Bench Status}
+\label{tab:kpi}
+\centering
+\footnotesize
+\begin{tabular}{@{}llp{4.3cm}@{}}
+\toprule
+Metric & Measured quantity & Criterion / Bench Result \\
+\midrule
+M1 & $\max|J_k|$ ($N{=}10{,}000$) & $<250~\mu$s (meas.: $65.6~\mu$s idle, $62.2~\mu$s loaded) \\
+M2 & missed 1 ms frames & 0 in 30,837 loaded (31,072 idle) loopback frames \\
+M3 & $e_{\mathrm{RMS}}$, bandwidth & Future work (actuator + torque sensor bench) \\
+M4 & residual torque, $\hat{\tau}_m - \tau_s$ & Future work (actuator + torque sensor bench) \\
+M5 & failover time & verified \texttt{ACTIVE->DEGRADED}, 0 missed $T_c$ \\
+M6 & safe-stop reaction & verified 500~ms ramp ($\sigma{=}1$), 5~ms cut ($\sigma{=}0$) \\
+M7 & min.\ rail voltage & Future work (power board bench) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Preliminary Bench Results}
+
+During the 30~s runs in both idle and loaded modes, the 500~Hz SPI1 physical loopback completed 15,536 (idle) and 15,418 (loaded) 16-byte transfers with zero mismatches, and all three CAN FD loopback channels operated with zero deadline misses. Fault-injection tests confirmed immediate entry into DEGRADED with continuous torque output upon channel~A loss (M5), and load-dependent SAFE-STOP followed by FAULT (M6) with a 500~ms linear torque ramp-down under $\sigma = 1$ and a 5~ms (single-period) cut under $\sigma = 0$.
+
+Fig.~\ref{fig:res_jitter} shows the distribution of $J_k$ over $N = 10{,}000$ control cycles measured on the hardware capture board. Without backbone traffic (idle mode), $\max|J_k| = 65.63~\mu$s (mean $-15.28~\mu$s, std.\ $40.08~\mu$s, 99th percentile $60.82~\mu$s); with the backbone loaded by 8$\times$64-byte CAN FD bursts per 10~ms cycle plus floating-point workload ($U_{\mathrm{wcet}} = 36.1\,\%$), $\max|J_k| = 62.16~\mu$s (mean $-12.97~\mu$s, std.\ $40.16~\mu$s, 99th percentile $59.26~\mu$s). The bimodal peaks near $-55~\mu$s and $+25~\mu$s ($\approx 80~\mu$s apart) arise because the 500~Hz sensor task ($C_2 \approx 46.9~\mu$s) co-activates with every second release of the 200~Hz control task at 10~ms multiples, delaying alternating control edges relative to a $\approx -14~\mu$s inter-board clock offset. Crucially, the idle and loaded distributions nearly coincide even as $C_4$ grows from $33.6~\mu$s to $322.6~\mu$s ($2515~\mu$s max), confirming that rate-monotonic preemption isolates the 200~Hz loop from lower-priority backbone bursts.
+
+\begin{figure}[htbp]
+\centering
+\figorbox{figs/jitter_m1.png}{0.95\linewidth}{Histogram of $J_k$ (M1)}
+\caption{Measured control release jitter $J_k$ over $N = 10{,}000$ cycles on the two-board NUCLEO-H723ZG bench (\texttt{TIM2} capture at 200~MHz), without and with 100~Hz CAN FD backbone burst load.}
+\label{fig:res_jitter}
+\end{figure}
+
+Physical actuator and power-board validation (metrics M3, M4 and M7) is left as future work once the revised node board is fabricated and integrated with the CubeMars AKE actuator, external torque sensor and power board. In particular, the torque-transparency test (M4) will compare the current-based estimate $\hat{\tau}_m$ against the torque-sensor reading $\tau_s$ under manual motion with $\tau_{cmd} = 0$, quantifying residual backdriving torque, friction and planetary-gear backlash, while M3 and M7 will characterize closed-loop torque tracking and battery hot-swap rail stability under load.
+
+% Preserved for final bench integration (also backed up in Cyber-physical_system_v2_with_tbd.tex):
+% \begin{figure}[htbp]
+% \centering
+% \fbox{\parbox[c][3.8cm][c]{0.92\linewidth}{\centering\tbd{Placeholder: $\hat{\tau}_m$ and $\tau_s$ versus time (M4),\\joint driven by hand with $\tau_{cmd} = 0$.}}}
+% \caption{Current-based torque estimate $\hat{\tau}_m$ and torque-sensor reading $\tau_s$ with zero commanded torque.}
+% \label{fig:res_transp}
+% \end{figure}
+
+%======================================================================
+\section{Discussion}
+\label{sec:discussion}
+%======================================================================
+
+The architecture moves the hard deadlines of the joint from the supervisory computer to the node. This does not by itself guarantee adequate control performance. The control period of 5~ms limits the range of impedance parameters that can be rendered stably, since a lower sampling rate increases the phase lag introduced by the discrete controller. Because the driver exchange already runs at 1~kHz, the control rate can be raised if the measured $C_i$ leave margin in (\ref{eq:rm}); metric M3 will indicate whether this is necessary.
+
+The load-dependent safe-stop law (\ref{eq:safestop}) depends on a correct classification of the joint as loaded. A false unloaded classification during stance reproduces the failure that the law is meant to avoid, which is why the loaded case is assumed whenever the two sources disagree. This rule favors holding a posture that the user did not intend over releasing a joint under load. The threshold $\tau_{st}$ and the gait-phase information therefore have to be validated with users, not only on the bench.
+
+Local actuation simplifies the transmission model but adds mass to the distal segments. The comparison by Fang~\textit{et al.}~\cite{Fang2025} refers to ankle exoskeletons and a specific population, so the effect of motor location on knee and hip assistance remains to be evaluated with users.
+
+The dual backbone protects against physical link failures, but not against faulty firmware or malicious frames. CAN FD carries no sender authentication, so any device on the backbone can transmit with any identifier. In a human-in-the-loop CPS, this vulnerability becomes a safety issue as well as a security issue, in line with the coupling between data security and patient safety pointed out for healthcare CPS~\cite{Khater2024}, and message authentication should be considered before use outside the laboratory.
+
+The circuit simulation changed the board in two places that would not have been visible in the architecture alone: the clipped ADC range would have bounded $\tau_s$ near the upper end of the torque range, biasing the tracking error of metric M3 where the actuator is most loaded, and the VDDA resonance would have coupled supply noise into every analog measurement, including the torque reading that selects the safe-stop law (\ref{eq:safestop}). Both are physical-layer errors that propagate to the decisions of the cyber layer, which is the coupling that the CPS view of Section~\ref{sec:architecture} is meant to expose.
+
+Safety standards allow wearable robots to be deployed through risk assessment, whereas standard performance test methods are still lacking~\cite{Bostelman2017,ISO13482}. The metrics in Table~\ref{tab:kpi} are a step in that direction at the joint level, but they do not replace a system-level risk assessment.
+
+%======================================================================
+\section{Conclusion}
+%======================================================================
+
+This paper described a joint node architecture that treats the lower-limb exoskeleton as a human-in-the-loop cyber-physical system. Each node closes an impedance loop at 200~Hz from local measurements and commands a QDD actuator at 1~kHz, independently of the timing of the supervisory computer. Rate-monotonic priorities with the condition (\ref{eq:rm}) define how schedulability is to be verified, and the state machine specifies the joint behavior when one or both backbone channels, a sensor or the supply fail. In safe-stop, the joint holds its posture when loaded and is damped when unloaded, so that a communication loss during stance does not release the knee. The timing requirements of this state machine are expressed as timed-automata properties, which verify the logic and timeouts but not the joint dynamics. The backbone uses two independent CAN FD channels instead of a ring, which tolerate a cable or transceiver failure but not erroneous frames from a faulty node. Hot-swap is limited by the capacitance required in (\ref{eq:holdup}) and should be restricted to low-load states; the node board alone bridges only 27~ms at 2~W. The SPICE simulation of the node board, made before fabrication, found a clipped torque range and a resonant VDDA filter, both corrected in the revised board, and set a minimum ADC sampling time for the firmware. The validation protocol defines the full set of actuator and power measurements; UPPAAL verification and two-board microcontroller bench tests already confirmed schedulability ($U_{\mathrm{wcet}} = 36.1\,\%$), jitter isolation ($\max|J_k| \le 65.6~\mu$s), failover, and load-dependent safe-stop transitions. Future work will complete the physical actuator and power-board metrics (M3, M4 and M7) on the single-joint testbench, then integrate the nodes into a bilateral exoskeleton with the ROS~2 supervisory layer before trials with users.
+
+%======================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

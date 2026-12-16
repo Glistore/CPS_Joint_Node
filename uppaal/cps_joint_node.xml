@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>
+// CPS Joint Node - Rede de Automatons Temporizados (Secao V-C, Fig. 4 e Eqs. 5-8)
+// Unidade de tempo: 1 unidade = 1 microssegundo (us).
+
+const int T_C  = 5000;   // Periodo da malha de controle: 5 ms (200 Hz)
+const int T_H  = 10000;  // Periodo de heartbeat dos canais A e B: 10 ms (100 Hz)
+const int T_HB = 30000;  // Timeout de heartbeat (parametro provisorio: 30 ms)
+const int C_EXEC = 0;    // Limite de execucao idealizado (substituir pelos Ci medidos)
+
+const int ST_INIT     = 0;
+const int ST_STANDBY  = 1;
+const int ST_ACTIVE   = 2;
+const int ST_DEGRADED = 3;
+const int ST_SAFESTOP = 4;
+const int ST_FAULT    = 5;
+
+int[0,5] node_state = ST_INIT;
+
+chan hb[2];
+broadcast chan ctrl_tick;
+broadcast chan ch_failed;
+broadcast chan safestop_entered;
+
+clock z; // Relogio do observador (global para uso direto na Eq. 6)
+
+bool ch_down[2] = {false, false};
+bool toA = false;
+bool toB = false;
+
+// Falhas adicionais previstas na Fig. 4 (mantidas falsas no perfil base de canais;
+// podem ser ativadas para ensaios de sensor/UV/driver).
+bool sensor_fault  = false;
+bool uv_fault      = false;
+bool drv_enc_fault = false;
+
+bool oneChannelOnly() {
+    return ((ch_down[0] &amp;&amp; !ch_down[1]) || (!ch_down[0] &amp;&amp; ch_down[1]))
+           &amp;&amp; !sensor_fault &amp;&amp; !uv_fault;
+}
+</declaration>
+	<template>
+		<name x="5" y="5">Node</name>
+		<declaration>
+// Maquina de estados do no (Fig. 4)
+</declaration>
+		<location id="id0" x="-272" y="-136">
+			<name x="-289" y="-170">Init</name>
+		</location>
+		<location id="id1" x="-272" y="0">
+			<name x="-340" y="-17">Standby</name>
+		</location>
+		<location id="id2" x="-34" y="0">
+			<name x="-51" y="-34">Active</name>
+		</location>
+		<location id="id3" x="238" y="0">
+			<name x="221" y="-34">Degraded</name>
+		</location>
+		<location id="id4" x="102" y="102">
+			<name x="60" y="68">EnterSafeStop</name>
+			<committed/>
+		</location>
+		<location id="id5" x="102" y="195">
+			<name x="76" y="212">SafeStop</name>
+		</location>
+		<location id="id6" x="-272" y="195">
+			<name x="-289" y="212">Fault</name>
+		</location>
+		<init ref="id0"/>
+		<transition id="id7">
+			<source ref="id0"/>
+			<target ref="id1"/>
+			<label kind="assignment" x="-263" y="-76">node_state = ST_STANDBY</label>
+		</transition>
+		<transition id="id8">
+			<source ref="id1"/>
+			<target ref="id2"/>
+			<label kind="guard" x="-238" y="-25">!toA &amp;&amp; !toB &amp;&amp; !sensor_fault &amp;&amp; !uv_fault</label>
+			<label kind="assignment" x="-212" y="8">node_state = ST_ACTIVE</label>
+		</transition>
+		<transition id="id9">
+			<source ref="id2"/>
+			<target ref="id3"/>
+			<label kind="synchronisation" x="68" y="-51">ctrl_tick?</label>
+			<label kind="guard" x="8" y="-34">(toA || toB) &amp;&amp; !(toA &amp;&amp; toB) &amp;&amp; !sensor_fault &amp;&amp; !uv_fault</label>
+			<label kind="assignment" x="42" y="-17">node_state = ST_DEGRADED</label>
+			<nail x="102" y="-25"/>
+		</transition>
+		<transition id="id10">
+			<source ref="id3"/>
+			<target ref="id2"/>
+			<label kind="synchronisation" x="68" y="25">ctrl_tick?</label>
+			<label kind="guard" x="25" y="42">!toA &amp;&amp; !toB &amp;&amp; !sensor_fault &amp;&amp; !uv_fault</label>
+			<label kind="assignment" x="42" y="59">node_state = ST_ACTIVE</label>
+			<nail x="102" y="25"/>
+		</transition>
+		<transition id="id11">
+			<source ref="id2"/>
+			<target ref="id4"/>
+			<label kind="synchronisation" x="-51" y="51">ctrl_tick?</label>
+			<label kind="guard" x="-110" y="68">(toA &amp;&amp; toB) || sensor_fault || uv_fault</label>
+			<label kind="assignment" x="-51" y="85">node_state = ST_SAFESTOP</label>
+		</transition>
+		<transition id="id12">
+			<source ref="id3"/>
+			<target ref="id4"/>
+			<label kind="synchronisation" x="178" y="51">ctrl_tick?</label>
+			<label kind="guard" x="144" y="68">(toA &amp;&amp; toB) || sensor_fault || uv_fault</label>
+			<label kind="assignment" x="153" y="85">node_state = ST_SAFESTOP</label>
+		</transition>
+		<transition id="id13">
+			<source ref="id4"/>
+			<target ref="id5"/>
+			<label kind="synchronisation" x="110" y="144">safestop_entered!</label>
+		</transition>
+		<transition id="id14">
+			<source ref="id5"/>
+			<target ref="id6"/>
+			<label kind="synchronisation" x="-119" y="178">ctrl_tick?</label>
+			<label kind="guard" x="-136" y="204">drv_enc_fault</label>
+			<label kind="assignment" x="-136" y="221">node_state = ST_FAULT</label>
+		</transition>
+		<transition id="id15">
+			<source ref="id5"/>
+			<target ref="id1"/>
+			<label kind="synchronisation" x="-170" y="110">ctrl_tick?</label>
+			<label kind="guard" x="-229" y="127">!drv_enc_fault &amp;&amp; !toA &amp;&amp; !toB &amp;&amp; !sensor_fault &amp;&amp; !uv_fault</label>
+			<label kind="assignment" x="-187" y="144">node_state = ST_STANDBY</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Channel</name>
+		<parameter>const int[0,1] id</parameter>
+		<declaration>clock t;</declaration>
+		<location id="id16" x="-102" y="0">
+			<name x="-112" y="-34">up</name>
+			<label kind="invariant" x="-136" y="17">t &lt;= T_H</label>
+		</location>
+		<location id="id17" x="136" y="0">
+			<name x="126" y="-34">down</name>
+		</location>
+		<init ref="id16"/>
+		<transition id="id18">
+			<source ref="id16"/>
+			<target ref="id16"/>
+			<label kind="guard" x="-136" y="-110">t == T_H</label>
+			<label kind="synchronisation" x="-136" y="-93">hb[id]!</label>
+			<label kind="assignment" x="-136" y="-76">t = 0</label>
+			<nail x="-144" y="-59"/>
+			<nail x="-59" y="-59"/>
+		</transition>
+		<transition id="id19">
+			<source ref="id16"/>
+			<target ref="id17"/>
+			<label kind="synchronisation" x="-25" y="-25">ch_failed!</label>
+			<label kind="assignment" x="-25" y="8">ch_down[id] = true</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Monitor</name>
+		<declaration>clock xA, xB;</declaration>
+		<location id="id20" x="-136" y="-102">
+			<name x="-161" y="-136">BothOK</name>
+			<label kind="invariant" x="-229" y="-102">xA &lt;= T_HB &amp;&amp; xB &lt;= T_HB</label>
+		</location>
+		<location id="id21" x="170" y="-102">
+			<name x="144" y="-136">ATimeout</name>
+			<label kind="invariant" x="195" y="-102">xB &lt;= T_HB</label>
+		</location>
+		<location id="id22" x="-136" y="136">
+			<name x="-170" y="153">BTimeout</name>
+			<label kind="invariant" x="-229" y="136">xA &lt;= T_HB</label>
+		</location>
+		<location id="id23" x="170" y="136">
+			<name x="144" y="153">BothTimeout</name>
+		</location>
+		<init ref="id20"/>
+		<transition id="id24">
+			<source ref="id20"/>
+			<target ref="id20"/>
+			<label kind="synchronisation" x="-229" y="-187">hb[0]?</label>
+			<label kind="assignment" x="-229" y="-170">xA = 0</label>
+			<nail x="-187" y="-153"/>
+			<nail x="-136" y="-153"/>
+		</transition>
+		<transition id="id25">
+			<source ref="id20"/>
+			<target ref="id20"/>
+			<label kind="synchronisation" x="-102" y="-187">hb[1]?</label>
+			<label kind="assignment" x="-102" y="-170">xB = 0</label>
+			<nail x="-119" y="-153"/>
+			<nail x="-76" y="-153"/>
+		</transition>
+		<transition id="id26">
+			<source ref="id20"/>
+			<target ref="id21"/>
+			<label kind="guard" x="-25" y="-136">xA == T_HB</label>
+			<label kind="assignment" x="-25" y="-119">toA = true</label>
+			<nail x="17" y="-119"/>
+		</transition>
+		<transition id="id27">
+			<source ref="id21"/>
+			<target ref="id20"/>
+			<label kind="synchronisation" x="-25" y="-85">hb[0]?</label>
+			<label kind="assignment" x="-25" y="-68">xA = 0, toA = false</label>
+			<nail x="17" y="-85"/>
+		</transition>
+		<transition id="id28">
+			<source ref="id21"/>
+			<target ref="id21"/>
+			<label kind="synchronisation" x="153" y="-187">hb[1]?</label>
+			<label kind="assignment" x="153" y="-170">xB = 0</label>
+			<nail x="144" y="-153"/>
+			<nail x="195" y="-153"/>
+		</transition>
+		<transition id="id29">
+			<source ref="id21"/>
+			<target ref="id23"/>
+			<label kind="guard" x="187" y="0">xB == T_HB</label>
+			<label kind="assignment" x="187" y="17">toB = true</label>
+			<nail x="187" y="17"/>
+		</transition>
+		<transition id="id30">
+			<source ref="id23"/>
+			<target ref="id21"/>
+			<label kind="synchronisation" x="110" y="0">hb[1]?</label>
+			<label kind="assignment" x="93" y="17">xB = 0, toB = false</label>
+			<nail x="153" y="17"/>
+		</transition>
+		<transition id="id31">
+			<source ref="id20"/>
+			<target ref="id22"/>
+			<label kind="guard" x="-119" y="0">xB == T_HB</label>
+			<label kind="assignment" x="-119" y="17">toB = true</label>
+			<nail x="-119" y="17"/>
+		</transition>
+		<transition id="id32">
+			<source ref="id22"/>
+			<target ref="id20"/>
+			<label kind="synchronisation" x="-212" y="0">hb[1]?</label>
+			<label kind="assignment" x="-238" y="17">xB = 0, toB = false</label>
+			<nail x="-153" y="17"/>
+		</transition>
+		<transition id="id33">
+			<source ref="id22"/>
+			<target ref="id22"/>
+			<label kind="synchronisation" x="-170" y="204">hb[0]?</label>
+			<label kind="assignment" x="-170" y="221">xA = 0</label>
+			<nail x="-161" y="187"/>
+			<nail x="-110" y="187"/>
+		</transition>
+		<transition id="id34">
+			<source ref="id22"/>
+			<target ref="id23"/>
+			<label kind="guard" x="-25" y="102">xA == T_HB</label>
+			<label kind="assignment" x="-25" y="119">toA = true</label>
+			<nail x="17" y="119"/>
+		</transition>
+		<transition id="id35">
+			<source ref="id23"/>
+			<target ref="id22"/>
+			<label kind="synchronisation" x="-25" y="153">hb[0]?</label>
+			<label kind="assignment" x="-25" y="170">xA = 0, toA = false</label>
+			<nail x="17" y="153"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Control</name>
+		<declaration>clock c;</declaration>
+		<location id="id36" x="0" y="0">
+			<name x="-10" y="-34">Run</name>
+			<label kind="invariant" x="-25" y="17">c &lt;= T_C</label>
+		</location>
+		<init ref="id36"/>
+		<transition id="id37">
+			<source ref="id36"/>
+			<target ref="id36"/>
+			<label kind="guard" x="-25" y="-110">c == T_C</label>
+			<label kind="synchronisation" x="-34" y="-93">ctrl_tick!</label>
+			<label kind="assignment" x="-25" y="-76">c = 0</label>
+			<nail x="-42" y="-59"/>
+			<nail x="42" y="-59"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Obs</name>
+		<declaration>// Utiliza o relogio global z</declaration>
+		<location id="id38" x="-102" y="0">
+			<name x="-112" y="-34">idle</name>
+		</location>
+		<location id="id39" x="136" y="0">
+			<name x="110" y="-34">waiting</name>
+		</location>
+		<init ref="id38"/>
+		<transition id="id40">
+			<source ref="id38"/>
+			<target ref="id39"/>
+			<label kind="synchronisation" x="-17" y="-51">ch_failed?</label>
+			<label kind="guard" x="-76" y="-34">ch_down[0] &amp;&amp; ch_down[1] &amp;&amp; (node_state == ST_ACTIVE || node_state == ST_DEGRADED)</label>
+			<label kind="assignment" x="0" y="-17">z = 0</label>
+			<nail x="17" y="-25"/>
+		</transition>
+		<transition id="id41">
+			<source ref="id39"/>
+			<target ref="id38"/>
+			<label kind="synchronisation" x="-34" y="34">safestop_entered?</label>
+			<nail x="17" y="25"/>
+		</transition>
+	</template>
+	<system>
+ChA = Channel(0);
+ChB = Channel(1);
+
+system Node, ChA, ChB, Monitor, Control, Obs;
+</system>
+	<queries>
+		<query>
+			<formula>A[] not deadlock</formula>
+			<comment>Eq. (5): ausencia de estados sem transicao habilitada.</comment>
+		</query>
+		<query>
+			<formula>A[] (Obs.waiting imply z &lt;= T_HB + T_C)</formula>
+			<comment>Eq. (6): entrada em SAFE-STOP em no maximo T_hb + T_c apos a perda de ambos os canais.</comment>
+		</query>
+		<query>
+			<formula>A[] not (Node.SafeStop and oneChannelOnly())</formula>
+			<comment>Eq. (7): perda de apenas um canal (sem falha de sensor ou UV) nunca causa SAFE-STOP.</comment>
+		</query>
+		<query>
+			<formula>(Node.Active and ChA.down) --&gt; Node.Degraded</formula>
+			<comment>Eq. (8) literal: perda do canal A em ACTIVE sempre leva a DEGRADED (testar se falha quando ChB tambem cai antes do proximo tick).</comment>
+		</query>
+		<query>
+			<formula>(Node.Active and ChA.down) --&gt; (Node.Degraded or Node.SafeStop)</formula>
+			<comment>Eq. (8) robusta a falha quase simultanea de ChB: perda de ChA em ACTIVE leva a DEGRADED (ou SAFE-STOP se ChB tambem cair).</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Node.Active</formula>
+			<comment>Alcancabilidade: o no atinge ACTIVE.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Node.Degraded</formula>
+			<comment>Alcancabilidade: o no atinge DEGRADED.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Node.SafeStop</formula>
+			<comment>Alcancabilidade: o no atinge SAFE-STOP.</comment>
+		</query>
+	</queries>
+</nta>

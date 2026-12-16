@@ -1,0 +1,29 @@
+* Entrada analogica do torque (AIN1) -> ADC 16 bits do STM32H723
+
+V33 v33 0 3.291
+Vraw src 0 0
+Rsrc src raw 50
+* condicionamento na placa: R23 1k, R24 2k, C36 10 nF, BAT54S (D9)
+R23 raw ain 1k
+R24 ain 0 1.8k
+C36 ain c36n 10n
+R_C36 c36n 0 10m
+Vhi ain hi 0
+Dhi hi v33 DBAT54
+Vlo lo ain 0
+Dlo 0 lo DBAT54
+.model DBAT54 D(IS=2e-8 N=1.1 RS=1.5 BV=30 CJO=10p)
+* pino do MCU: trilha + capacitancia de pino 5 pF + diodos ESD internos
+Rtr ain pin 0.1
+Cpin pin 0 5p
+Vesd pin pe 0
+Desd1 pe v33 DESD
+Desd2 0 pin DESD
+.model DESD D(IS=1e-15 N=1.0 RS=5)
+.options reltol=1e-4 abstol=1e-13 vntol=1e-7
+.dc Vraw 0 5.6 0.005
+.control
+run
+wrdata dc_1.8k.dat v(ain)
+.endc
+.end

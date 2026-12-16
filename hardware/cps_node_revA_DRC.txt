@@ -1,0 +1,30 @@
+** Drc report for cps_node.kicad_pcb **
+** Created on 2026-12-03 13:21:09 **
+
+** Found 5 DRC violations **
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+    @(168.0000 mm, 160.8000 mm): PCB Text 'CPS NODE rev A' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(110.7600 mm, 130.1956 mm): Line on F.Silkscreen
+    @(110.5000 mm, 130.5000 mm): Reference 'C3'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(110.5000 mm, 130.5000 mm): Reference 'C3'
+    @(109.6956 mm, 131.2600 mm): Line on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

@@ -1,0 +1,36 @@
+# LaTeX auxiliary and build files (keep .tex, .bib, figs/, and compiled .pdf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+*.dvi
+*.lof
+*.lot
+
+# PlatformIO / firmware build outputs
+.pio/
+*.o
+*.d
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# KiCad lock and backup files
+*-backups/
+*.lck
+fp-info-cache
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

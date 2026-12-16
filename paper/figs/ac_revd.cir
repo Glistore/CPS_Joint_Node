@@ -1,0 +1,21 @@
+* filtro VDDA: FL1 + C21/C22/C23, resposta VDDA/V3V3
+Vac v33 0 AC 1
+Lfb v33 fbm 1u
+Rfb fbm vdda 0.1
+Rfp v33 vdda 600
+C21 vdda c21n 3.0u
+R_C21 c21n c21l 0.478
+L_C21 c21l 0 0.6n
+C22 vdda c22n 100n
+R_C22 c22n c22l 20m
+L_C22 c22l 0 0.5n
+C23 vdda c23n 100n
+R_C23 c23n c23l 20m
+L_C23 c23l 0 0.5n
+Rload vdda 0 1.1k
+.ac dec 200 1k 200Meg
+.control
+run
+wrdata ac_revd.dat vdb(vdda)
+.endc
+.end

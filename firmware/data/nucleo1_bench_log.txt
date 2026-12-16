@@ -1,0 +1,95 @@
+=== IDLE_30S ===
+[CMD] Mode -> IDLE
+[CMD] Reset faults, FSM, and WCET stats
+STAT mode=IDLE state=ACTIVE tau=2.05Nm ss_ms=0 | C1(avg/max)=29.79/69.95 C2=46.01/67.94 C3=1.38/1.51 C4=30.97/31.83 us | U(avg/wcet)=5.62%/10.74% | miss=0/0/0/0 | SPI=252/0 CANrx=504/50/50
+STAT mode=IDLE state=ACTIVE tau=2.34Nm ss_ms=0 | C1(avg/max)=30.03/70.34 C2=46.19/68.67 C3=1.36/1.51 C4=33.04/193.99 us | U(avg/wcet)=5.67%/12.44% | miss=0/0/0/0 | SPI=761/0 CANrx=1522/152/152
+STAT mode=IDLE state=ACTIVE tau=2.63Nm ss_ms=0 | C1(avg/max)=30.09/70.63 C2=46.21/68.96 C3=1.36/1.51 C4=33.43/193.99 us | U(avg/wcet)=5.68%/12.48% | miss=0/0/0/0 | SPI=1270/0 CANrx=2541/254/254
+STAT mode=IDLE state=ACTIVE tau=2.83Nm ss_ms=0 | C1(avg/max)=30.12/70.63 C2=46.23/68.96 C3=1.36/1.51 C4=33.63/197.54 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=1780/0 CANrx=3560/356/356
+STAT mode=IDLE state=ACTIVE tau=3.09Nm ss_ms=0 | C1(avg/max)=30.14/70.64 C2=46.22/68.96 C3=1.36/1.51 C4=33.74/197.54 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=2289/0 CANrx=4578/458/458
+STAT mode=IDLE state=ACTIVE tau=3.33Nm ss_ms=0 | C1(avg/max)=30.15/70.64 C2=46.26/68.96 C3=1.36/1.51 C4=33.54/197.54 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=2798/0 CANrx=5597/560/560
+STAT mode=IDLE state=ACTIVE tau=3.54Nm ss_ms=0 | C1(avg/max)=30.15/70.64 C2=46.27/68.96 C3=1.36/1.51 C4=33.40/197.54 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=3308/0 CANrx=6616/662/662
+STAT mode=IDLE state=ACTIVE tau=3.69Nm ss_ms=0 | C1(avg/max)=30.15/70.64 C2=46.26/68.96 C3=1.36/1.51 C4=33.28/197.54 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=3817/0 CANrx=7635/763/763
+STAT mode=IDLE state=ACTIVE tau=3.85Nm ss_ms=0 | C1(avg/max)=30.15/70.64 C2=46.25/68.96 C3=1.36/1.51 C4=33.39/198.02 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=4326/0 CANrx=8653/865/865
+STAT mode=IDLE state=ACTIVE tau=3.99Nm ss_ms=0 | C1(avg/max)=30.16/70.64 C2=46.27/68.96 C3=1.36/1.51 C4=33.47/198.02 us | U(avg/wcet)=5.69%/12.52% | miss=0/0/0/0 | SPI=4836/0 CANrx=9672/967/967
+STAT mode=IDLE state=ACTIVE tau=4.08Nm ss_ms=0 | C1(avg/max)=30.16/70.74 C2=46.27/68.96 C3=1.36/1.52 C4=33.52/198.02 us | U(avg/wcet)=5.69%/12.53% | miss=0/0/0/0 | SPI=5345/0 CANrx=10691/1069/1069
+STAT mode=IDLE state=ACTIVE tau=4.13Nm ss_ms=0 | C1(avg/max)=30.16/71.88 C2=46.28/68.96 C3=1.36/1.52 C4=33.57/198.02 us | U(avg/wcet)=5.69%/12.65% | miss=0/0/0/0 | SPI=5855/0 CANrx=11710/1171/1171
+STAT mode=IDLE state=ACTIVE tau=4.17Nm ss_ms=0 | C1(avg/max)=30.16/71.88 C2=46.28/68.96 C3=1.36/1.52 C4=33.61/198.02 us | U(avg/wcet)=5.69%/12.65% | miss=0/0/0/0 | SPI=6364/0 CANrx=12729/1273/1273
+STAT mode=IDLE state=ACTIVE tau=4.17Nm ss_ms=0 | C1(avg/max)=30.16/72.42 C2=46.29/68.96 C3=1.36/1.52 C4=33.64/199.72 us | U(avg/wcet)=5.69%/12.72% | miss=0/0/0/0 | SPI=6874/0 CANrx=13748/1375/1375
+STAT mode=IDLE state=ACTIVE tau=4.13Nm ss_ms=0 | C1(avg/max)=30.17/72.42 C2=46.30/68.96 C3=1.36/1.52 C4=33.58/199.72 us | U(avg/wcet)=5.69%/12.72% | miss=0/0/0/0 | SPI=7383/0 CANrx=14767/1477/1477
+STAT mode=IDLE state=ACTIVE tau=4.05Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.31/68.96 C3=1.36/1.52 C4=33.52/199.72 us | U(avg/wcet)=5.69%/12.74% | miss=0/0/0/0 | SPI=7893/0 CANrx=15786/1579/1578
+STAT mode=IDLE state=ACTIVE tau=3.97Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.31/68.96 C3=1.36/1.52 C4=33.48/199.72 us | U(avg/wcet)=5.69%/12.74% | miss=0/0/0/0 | SPI=8402/0 CANrx=16805/1680/1680
+STAT mode=IDLE state=ACTIVE tau=3.83Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.51/199.72 us | U(avg/wcet)=5.69%/12.74% | miss=0/0/0/0 | SPI=8912/0 CANrx=17824/1782/1782
+STAT mode=IDLE state=ACTIVE tau=3.66Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.55/200.06 us | U(avg/wcet)=5.69%/12.74% | miss=0/0/0/0 | SPI=9421/0 CANrx=18843/1884/1884
+STAT mode=IDLE state=ACTIVE tau=3.46Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.58/200.06 us | U(avg/wcet)=5.70%/12.74% | miss=0/0/0/0 | SPI=9931/0 CANrx=19862/1986/1986
+STAT mode=IDLE state=ACTIVE tau=3.24Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.60/200.06 us | U(avg/wcet)=5.70%/12.74% | miss=0/0/0/0 | SPI=10440/0 CANrx=20881/2088/2088
+STAT mode=IDLE state=ACTIVE tau=3.05Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.63/200.06 us | U(avg/wcet)=5.70%/12.74% | miss=0/0/0/0 | SPI=10950/0 CANrx=21900/2190/2190
+STAT mode=IDLE state=ACTIVE tau=2.79Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.65/200.06 us | U(avg/wcet)=5.70%/12.74% | miss=0/0/0/0 | SPI=11459/0 CANrx=22919/2292/2292
+STAT mode=IDLE state=ACTIVE tau=2.51Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.31/68.96 C3=1.36/1.52 C4=33.68/200.67 us | U(avg/wcet)=5.70%/12.75% | miss=0/0/0/0 | SPI=11969/0 CANrx=23938/2394/2394
+STAT mode=IDLE state=ACTIVE tau=2.22Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.64/200.67 us | U(avg/wcet)=5.70%/12.75% | miss=0/0/0/0 | SPI=12478/0 CANrx=24957/2496/2496
+STAT mode=IDLE state=ACTIVE tau=1.93Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.60/200.67 us | U(avg/wcet)=5.70%/12.75% | miss=0/0/0/0 | SPI=12988/0 CANrx=25976/2598/2598
+STAT mode=IDLE state=ACTIVE tau=1.70Nm ss_ms=0 | C1(avg/max)=30.17/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.55/200.67 us | U(avg/wcet)=5.70%/12.75% | miss=0/0/0/0 | SPI=13497/0 CANrx=26995/2699/2699
+STAT mode=IDLE state=ACTIVE tau=1.41Nm ss_ms=0 | C1(avg/max)=30.18/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.57/200.67 us | U(avg/wcet)=5.70%/12.75% | miss=0/0/0/0 | SPI=14007/0 CANrx=28014/2801/2801
+STAT mode=IDLE state=ACTIVE tau=1.12Nm ss_ms=0 | C1(avg/max)=30.18/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.60/201.86 us | U(avg/wcet)=5.70%/12.76% | miss=0/0/0/0 | SPI=14517/0 CANrx=29033/2903/2903
+STAT mode=IDLE state=ACTIVE tau=0.84Nm ss_ms=0 | C1(avg/max)=30.18/72.61 C2=46.30/68.96 C3=1.36/1.52 C4=33.61/201.86 us | U(avg/wcet)=5.70%/12.76% | miss=0/0/0/0 | SPI=15026/0 CANrx=30053/3005/3005
+STAT mode=IDLE state=ACTIVE tau=0.57Nm ss_ms=0 | C1(avg/max)=30.18/72.61 C2=46.31/68.96 C3=1.36/1.52 C4=33.63/201.86 us | U(avg/wcet)=5.70%/12.76% | miss=0/0/0/0 | SPI=15536/0 CANrx=31072/3107/3107
+=== LOADED_30S ===
+[CMD] Mode -> LOADED
+[CMD] Reset faults, FSM, and WCET stats
+STAT mode=LOADED state=ACTIVE tau=0.27Nm ss_ms=0 | C1(avg/max)=30.14/69.39 C2=46.19/67.86 C3=1.40/1.44 C4=284.42/289.85 us | U(avg/wcet)=8.20%/13.26% | miss=0/0/0/0 | SPI=127/0 CANrx=254/200/200
+STAT mode=LOADED state=ACTIVE tau=0.11Nm ss_ms=0 | C1(avg/max)=30.52/69.64 C2=47.07/68.11 C3=1.39/1.53 C4=315.38/2429.63 us | U(avg/wcet)=8.59%/34.70% | miss=0/0/0/0 | SPI=636/0 CANrx=1273/1016/1016
+STAT mode=LOADED state=ACTIVE tau=-0.09Nm ss_ms=0 | C1(avg/max)=30.44/70.74 C2=46.88/69.21 C3=1.39/1.54 C4=320.67/2512.23 us | U(avg/wcet)=8.62%/35.69% | miss=0/0/0/0 | SPI=1146/0 CANrx=2292/1832/1832
+STAT mode=LOADED state=ACTIVE tau=-0.25Nm ss_ms=0 | C1(avg/max)=30.39/70.74 C2=46.77/69.21 C3=1.39/1.55 C4=322.29/2512.23 us | U(avg/wcet)=8.63%/35.69% | miss=0/0/0/0 | SPI=1655/0 CANrx=3311/2648/2648
+STAT mode=LOADED state=ACTIVE tau=-0.39Nm ss_ms=0 | C1(avg/max)=30.46/70.74 C2=46.96/69.21 C3=1.39/1.56 C4=323.29/2512.23 us | U(avg/wcet)=8.66%/35.69% | miss=0/0/0/0 | SPI=2165/0 CANrx=4330/3464/3464
+STAT mode=LOADED state=ACTIVE tau=-0.48Nm ss_ms=0 | C1(avg/max)=30.43/70.74 C2=46.86/69.21 C3=1.39/1.56 C4=323.82/2512.23 us | U(avg/wcet)=8.65%/35.69% | miss=0/0/0/0 | SPI=2675/0 CANrx=5350/4280/4280
+STAT mode=LOADED state=ACTIVE tau=-0.55Nm ss_ms=0 | C1(avg/max)=30.46/70.74 C2=46.93/69.21 C3=1.39/1.56 C4=324.05/2512.23 us | U(avg/wcet)=8.66%/35.69% | miss=0/0/0/0 | SPI=3184/0 CANrx=6369/5096/5096
+STAT mode=LOADED state=ACTIVE tau=-0.57Nm ss_ms=0 | C1(avg/max)=30.45/70.74 C2=46.91/69.21 C3=1.39/1.56 C4=324.50/2512.83 us | U(avg/wcet)=8.66%/35.69% | miss=0/0/0/0 | SPI=3694/0 CANrx=7388/5912/5912
+STAT mode=LOADED state=ACTIVE tau=-0.57Nm ss_ms=0 | C1(avg/max)=30.43/70.74 C2=46.86/69.21 C3=1.39/1.56 C4=324.43/2512.83 us | U(avg/wcet)=8.66%/35.69% | miss=0/0/0/0 | SPI=4204/0 CANrx=8408/6728/6728
+STAT mode=LOADED state=ACTIVE tau=-0.53Nm ss_ms=0 | C1(avg/max)=30.46/71.46 C2=46.93/69.21 C3=1.39/1.59 C4=323.73/2512.83 us | U(avg/wcet)=8.66%/35.77% | miss=0/0/0/0 | SPI=4713/0 CANrx=9427/7544/7544
+STAT mode=LOADED state=ACTIVE tau=-0.45Nm ss_ms=0 | C1(avg/max)=30.44/71.92 C2=46.88/69.21 C3=1.39/1.59 C4=322.61/2512.83 us | U(avg/wcet)=8.64%/35.81% | miss=0/0/0/0 | SPI=5223/0 CANrx=10446/8360/8360
+STAT mode=LOADED state=ACTIVE tau=-0.34Nm ss_ms=0 | C1(avg/max)=30.45/72.05 C2=46.92/69.21 C3=1.39/1.59 C4=321.17/2512.83 us | U(avg/wcet)=8.63%/35.83% | miss=0/0/0/0 | SPI=5733/0 CANrx=11466/9176/9168
+STAT mode=LOADED state=ACTIVE tau=-0.19Nm ss_ms=0 | C1(avg/max)=30.45/72.36 C2=46.91/70.83 C3=1.39/1.59 C4=320.24/2512.83 us | U(avg/wcet)=8.62%/35.94% | miss=0/0/0/0 | SPI=6242/0 CANrx=12485/9992/9984
+STAT mode=LOADED state=ACTIVE tau=-0.01Nm ss_ms=0 | C1(avg/max)=30.44/72.36 C2=46.88/70.83 C3=1.39/1.59 C4=319.73/2512.83 us | U(avg/wcet)=8.61%/35.94% | miss=0/0/0/0 | SPI=6752/0 CANrx=13504/10800/10800
+STAT mode=LOADED state=ACTIVE tau=0.19Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.93/70.83 C3=1.39/1.59 C4=319.68/2512.83 us | U(avg/wcet)=8.62%/36.09% | miss=0/0/0/0 | SPI=7262/0 CANrx=14524/11616/11616
+STAT mode=LOADED state=ACTIVE tau=0.43Nm ss_ms=0 | C1(avg/max)=30.44/73.92 C2=46.90/70.83 C3=1.39/1.59 C4=319.83/2512.83 us | U(avg/wcet)=8.62%/36.09% | miss=0/0/0/0 | SPI=7772/0 CANrx=15543/12432/12432
+STAT mode=LOADED state=ACTIVE tau=0.61Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.92/70.83 C3=1.39/1.59 C4=320.17/2512.83 us | U(avg/wcet)=8.62%/36.09% | miss=0/0/0/0 | SPI=8281/0 CANrx=16563/13248/13248
+STAT mode=LOADED state=ACTIVE tau=0.88Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=320.58/2514.64 us | U(avg/wcet)=8.62%/36.11% | miss=0/0/0/0 | SPI=8791/0 CANrx=17583/14064/14064
+STAT mode=LOADED state=ACTIVE tau=1.16Nm ss_ms=0 | C1(avg/max)=30.44/73.92 C2=46.88/70.83 C3=1.39/1.59 C4=320.87/2514.64 us | U(avg/wcet)=8.62%/36.11% | miss=0/0/0/0 | SPI=9301/0 CANrx=18602/14880/14880
+STAT mode=LOADED state=ACTIVE tau=1.45Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.92/70.83 C3=1.39/1.59 C4=321.16/2514.64 us | U(avg/wcet)=8.63%/36.11% | miss=0/0/0/0 | SPI=9811/0 CANrx=19622/15696/15696
+STAT mode=LOADED state=ACTIVE tau=1.75Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.90/70.83 C3=1.39/1.59 C4=321.40/2514.64 us | U(avg/wcet)=8.63%/36.11% | miss=0/0/0/0 | SPI=10320/0 CANrx=20641/16512/16512
+STAT mode=LOADED state=ACTIVE tau=2.05Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=321.58/2514.64 us | U(avg/wcet)=8.63%/36.11% | miss=0/0/0/0 | SPI=10830/0 CANrx=21661/17328/17328
+STAT mode=LOADED state=ACTIVE tau=2.34Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=321.83/2514.85 us | U(avg/wcet)=8.64%/36.11% | miss=0/0/0/0 | SPI=11340/0 CANrx=22680/18144/18144
+STAT mode=LOADED state=ACTIVE tau=2.63Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.89/70.83 C3=1.39/1.59 C4=322.02/2514.85 us | U(avg/wcet)=8.64%/36.11% | miss=0/0/0/0 | SPI=11850/0 CANrx=23700/18960/18960
+STAT mode=LOADED state=ACTIVE tau=2.90Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.92/70.83 C3=1.39/1.59 C4=322.20/2514.85 us | U(avg/wcet)=8.64%/36.11% | miss=0/0/0/0 | SPI=12360/0 CANrx=24719/19776/19776
+STAT mode=LOADED state=ACTIVE tau=3.15Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.90/70.83 C3=1.39/1.59 C4=322.35/2514.85 us | U(avg/wcet)=8.64%/36.11% | miss=0/0/0/0 | SPI=12869/0 CANrx=25739/20592/20592
+STAT mode=LOADED state=ACTIVE tau=3.39Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=322.46/2514.85 us | U(avg/wcet)=8.64%/36.11% | miss=0/0/0/0 | SPI=13379/0 CANrx=26759/21408/21408
+STAT mode=LOADED state=ACTIVE tau=3.55Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=322.63/2515.01 us | U(avg/wcet)=8.65%/36.12% | miss=0/0/0/0 | SPI=13889/0 CANrx=27778/22224/22224
+STAT mode=LOADED state=ACTIVE tau=3.73Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.90/70.83 C3=1.39/1.59 C4=322.75/2515.01 us | U(avg/wcet)=8.65%/36.12% | miss=0/0/0/0 | SPI=14399/0 CANrx=28798/23040/23040
+STAT mode=LOADED state=ACTIVE tau=3.89Nm ss_ms=0 | C1(avg/max)=30.46/73.92 C2=46.92/70.83 C3=1.39/1.59 C4=322.73/2515.01 us | U(avg/wcet)=8.65%/36.12% | miss=0/0/0/0 | SPI=14909/0 CANrx=29817/23856/23856
+STAT mode=LOADED state=ACTIVE tau=4.01Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.91/70.83 C3=1.39/1.59 C4=322.64/2515.01 us | U(avg/wcet)=8.64%/36.12% | miss=0/0/0/0 | SPI=15418/0 CANrx=30837/24672/24672
+=== M5_CHA_DEGRADED ===
+[CMD] Fault M5 -> Ch A lost (expect DEGRADED)
+STAT mode=LOADED state=DEGRADED tau=4.12Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.90/70.83 C3=1.39/1.59 C4=320.66/2515.01 us | U(avg/wcet)=8.62%/36.12% | miss=0/0/0/0 | SPI=15930/0 CANrx=31861/25128/25488
+STAT mode=LOADED state=DEGRADED tau=4.16Nm ss_ms=0 | C1(avg/max)=30.45/73.92 C2=46.88/70.83 C3=1.38/1.59 C4=316.18/2515.01 us | U(avg/wcet)=8.58%/36.12% | miss=0/0/0/0 | SPI=16440/0 CANrx=32880/25128/26304
+STAT mode=LOADED state=DEGRADED tau=4.17Nm ss_ms=0 | C1(avg/max)=30.44/73.92 C2=46.86/70.83 C3=1.38/1.59 C4=311.95/2515.01 us | U(avg/wcet)=8.53%/36.12% | miss=0/0/0/0 | SPI=16950/0 CANrx=33900/25128/27120
+STAT mode=LOADED state=DEGRADED tau=4.14Nm ss_ms=0 | C1(avg/max)=30.44/73.92 C2=46.85/70.83 C3=1.38/1.59 C4=307.96/2515.01 us | U(avg/wcet)=8.49%/36.12% | miss=0/0/0/0 | SPI=17460/0 CANrx=34920/25128/27936
+=== M6_BOTH_SIGMA1_SAFESTOP ===
+[CMD] Fault M6 -> Ch A+B lost, sigma=1 (expect SAFE-STOP 500ms -> FAULT)
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=500 | C1(avg/max)=30.48/73.92 C2=46.92/70.83 C3=1.38/1.63 C4=301.83/2515.01 us | U(avg/wcet)=8.44%/36.12% | miss=0/0/0/0 | SPI=17973/0 CANrx=35946/25128/27992
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=500 | C1(avg/max)=30.51/73.92 C2=46.98/70.83 C3=1.38/1.63 C4=295.34/2515.01 us | U(avg/wcet)=8.38%/36.12% | miss=0/0/0/0 | SPI=18483/0 CANrx=36966/25128/27992
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=500 | C1(avg/max)=30.54/73.92 C2=47.05/70.83 C3=1.37/1.63 C4=289.19/2515.01 us | U(avg/wcet)=8.33%/36.12% | miss=0/0/0/0 | SPI=18993/0 CANrx=37985/25128/27992
+=== RECOVERY_AFTER_M6 ===
+[CMD] Reset faults, FSM, and WCET stats
+STAT mode=LOADED state=ACTIVE tau=3.56Nm ss_ms=0 | C1(avg/max)=29.87/70.05 C2=46.36/68.45 C3=1.37/1.55 C4=283.73/285.16 us | U(avg/wcet)=8.17%/13.31% | miss=0/0/0/0 | SPI=227/0 CANrx=455/360/360
+STAT mode=LOADED state=ACTIVE tau=3.41Nm ss_ms=0 | C1(avg/max)=30.46/71.99 C2=47.31/68.80 C3=1.38/1.59 C4=310.03/2448.90 us | U(avg/wcet)=8.54%/35.16% | miss=0/0/0/0 | SPI=736/0 CANrx=1473/1176/1176
+STAT mode=LOADED state=ACTIVE tau=3.17Nm ss_ms=0 | C1(avg/max)=30.38/72.01 C2=46.97/68.95 C3=1.38/1.59 C4=312.09/2448.90 us | U(avg/wcet)=8.54%/35.17% | miss=0/0/0/0 | SPI=1246/0 CANrx=2493/1992/1992
+=== M6_BOTH_SIGMA0_CUT ===
+[CMD] Fault -> Ch A+B lost, sigma=0 (expect immediate zero -> FAULT)
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=5 | C1(avg/max)=30.79/72.71 C2=47.59/68.95 C3=1.33/1.59 C4=253.91/2448.90 us | U(avg/wcet)=8.02%/35.24% | miss=0/0/0/0 | SPI=1759/0 CANrx=3518/2048/2040
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=5 | C1(avg/max)=30.98/72.71 C2=47.97/68.95 C3=1.30/1.59 C4=211.71/2448.90 us | U(avg/wcet)=7.64%/35.24% | miss=0/0/0/0 | SPI=2268/0 CANrx=4537/2048/2040
+STAT mode=LOADED state=FAULT tau=0.00Nm ss_ms=5 | C1(avg/max)=31.09/72.71 C2=48.22/68.95 C3=1.29/1.59 C4=185.03/2448.90 us | U(avg/wcet)=7.40%/35.24% | miss=0/0/0/0 | SPI=2778/0 CANrx=5556/2048/2040
+=== FINAL_IDLE_ACTIVE ===
+[CMD] Reset faults, FSM, and WCET stats
+[CMD] Mode -> IDLE
+STAT mode=IDLE state=ACTIVE tau=1.93Nm ss_ms=0 | C1(avg/max)=30.32/72.45 C2=47.25/67.95 C3=1.35/1.52 C4=142.28/283.53 us | U(avg/wcet)=6.84%/13.51% | miss=0/0/0/0 | SPI=228/0 CANrx=456/186/186
+STAT mode=IDLE state=ACTIVE tau=1.70Nm ss_ms=0 | C1(avg/max)=30.23/72.45 C2=46.58/67.95 C3=1.36/1.52 C4=66.87/283.53 us | U(avg/wcet)=6.05%/13.51% | miss=0/0/0/0 | SPI=737/0 CANrx=1475/287/287
+STAT mode=IDLE state=ACTIVE tau=1.41Nm ss_ms=0 | C1(avg/max)=30.20/72.45 C2=46.51/67.95 C3=1.36/1.52 C4=53.45/283.53 us | U(avg/wcet)=5.91%/13.51% | miss=0/0/0/0 | SPI=1246/0 CANrx=2493/389/389
