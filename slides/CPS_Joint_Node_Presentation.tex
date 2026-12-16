@@ -55,20 +55,20 @@
 %----------------------------------------------------------------------
 \begin{frame}{Exoesqueleto de Membros Inferiores como CPS \textit{Human-in-the-Loop}}
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.52\textwidth}
+\begin{column}{0.49\textwidth}
 \begin{block}{Problema da arquitetura centralizada}
 \begin{itemize}
-    \item Em um exoesqueleto ativo, controlador, mecânica e membro do usuário formam a \textbf{mesma malha fechada} (CPS em saúde).
-    \item Uma unidade central que lê todos os sensores, estima fase da marcha e comanda todos os atuadores propaga o \textit{jitter} do software de alto nível (ex.: ROS~2) para a junta.
-    \item Um prazo perdido (\textit{missed deadline}) não é apenas perda de desempenho: torna-se uma \textbf{força física indesejada sobre o usuário}.
+    \item Controlador, mecânica e membro do usuário fecham a \textbf{mesma malha} (CPS em saúde).
+    \item Unidade central única propaga o \textit{jitter} do alto nível (ROS~2) direto para a junta.
+    \item \textbf{Prazo perdido} (\textit{missed deadline}) vira \textbf{força física indesejada} no usuário.
 \end{itemize}
 \end{block}
 \end{column}
-\begin{column}{0.45\textwidth}
+\begin{column}{0.48\textwidth}
 \begin{exampleblock}{Proposta: Nó de Junta Autônomo}
 \begin{itemize}
-    \item Encapsular sensoriamento local, atuação QDD (redução 9:1) e controle de impedância em cada grau de liberdade.
-    \item Separar \textbf{prazos rígidos locais} (nó em Zephyr RTOS) de referências \textbf{melhor esforço} (computador supervisor ROS~2).
+    \item Encapsular sensores locais, atuador QDD e controle de impedância por grau de liberdade.
+    \item Separar \textbf{prazos rígidos} (nó Zephyr RTOS) de referências \textbf{melhor esforço} (supervisor ROS~2).
     \item Validar do circuito (SPICE) ao modelo formal (UPPAAL) e bancada em hardware.
 \end{itemize}
 \end{exampleblock}
@@ -81,16 +81,16 @@
 %----------------------------------------------------------------------
 \begin{frame}{Arquitetura em 4 Camadas e Contrato Temporal}
 \begin{columns}[c,totalwidth=\textwidth]
-\begin{column}{0.52\textwidth}
+\begin{column}{0.47\textwidth}
 \centering
 \begin{tikzpicture}[
-    scale=0.86, transform shape,
+    scale=0.80, transform shape,
     font=\scriptsize,
-    layer/.style={draw, rounded corners=2pt, minimum width=6.6cm, minimum height=0.82cm, align=center},
+    layer/.style={draw, rounded corners=2pt, minimum width=6.5cm, minimum height=0.80cm, align=center},
     >=Stealth]
 \node[layer, fill=gray!10] (sup) at (0,3.9) {\textbf{Camada Supervisória (ROS~2)}\\fase da marcha, intenção, trajetórias};
 \node[layer, fill=blue!6] (net) at (0,2.6) {\textbf{Camada de Rede}\\backbone CAN FD duplo \;$|$\; enlace local CAN FD};
-\node[layer, fill=green!7] (node) at (0,1.3) {\textbf{Camada do Nó (STM32H723 + Zephyr)}\\sensoriamento, controle de impedância a 200~Hz};
+\node[layer, fill=green!7] (node) at (0,1.3) {\textbf{Camada do Nó (STM32H723 + Zephyr)}\\sensoriamento, impedância a 200~Hz (nominal)};
 \node[layer, fill=orange!10] (phy) at (0,0) {\textbf{Camada Física}\\membro, elos, abraçadeiras, atuador QDD};
 \draw[->] ([xshift=-1.0cm]sup.south) -- node[left, font=\tiny]{$\theta_d, \dot{\theta}_d, K, B, \tau_{ff}$} ([xshift=-1.0cm]net.north);
 \draw[->] ([xshift=1.0cm]net.north) -- node[right, font=\tiny]{estado, eventos} ([xshift=1.0cm]sup.south);
@@ -99,15 +99,28 @@
 \draw[<->] (net.south) -- (node.north);
 \end{tikzpicture}
 \end{column}
-\begin{column}{0.46\textwidth}
-\begin{block}{Lei de controle local ($T_c = 5\text{ ms}$, 200~Hz)}
+\begin{column}{0.51\textwidth}
+\begin{block}{Lei de controle local ($T_c = 5\text{ ms}$, 200~Hz nominal)}
+\vspace{-4pt}
 \[
 \tau_{cmd} = K(\theta_d - \theta) + B(\dot{\theta}_d - \dot{\theta}) + \tau_{ff} + \hat{\tau}_g
 \]
+\vspace{-6pt}
+{\scriptsize
+\begin{tabular}{@{}ll@{}}
+$\tau_{cmd}$ & Torque comandado na saída (pós-redução 9:1) \\
+$K,\; B$ & Rigidez e amortecimento virtuais (supervisor) \\
+$\theta_d,\; \dot{\theta}_d$ & Ângulo e velocidade desejados (supervisor) \\
+$\theta,\; \dot{\theta}$ & Ângulo e velocidade medidos na junta \\
+$\tau_{ff}$ & Torque \textit{feedforward} de antecipação (supervisor) \\
+$\hat{\tau}_g$ & Compensação gravitacional estimada (IMU) \\
+\end{tabular}
+}
+\vspace{3pt}
+\scriptsize
 \begin{itemize}
-    \item \textbf{Atraso do supervisor} altera apenas a idade da referência, \textbf{nunca o período $T_c$} da malha local.
-    \item Enlace local dedicado CAN FD ao driver a $T_d = 1\text{ ms}$ (1~kHz): cada $\tau_{cmd}$ é enviado em 5 quadros seguidos ($i^* = \tau_{cmd}/(N k_t)$, $N=9$).
-    \item Troca local a 1~kHz separada da malha de impedância a 200~Hz (decisão de projeto).
+    \item \textbf{Atraso do supervisor:} altera só a idade da referência, nunca $T_c$.
+    \item \textbf{200~Hz nominal / 1~kHz driver:} taxa inicial desacoplada do link local ($T_d = 1\text{ ms}$, $i^* = \tau_{cmd}/(N k_t)$); ajustável na bancada física (\texttt{M3}) conforme margem de CPU.
 \end{itemize}
 \end{block}
 \end{column}
@@ -119,10 +132,10 @@
 %----------------------------------------------------------------------
 \begin{frame}{Topologia Distribuída, Backbone CAN FD e \textit{Hot-Swap} Capacitivo}
 \begin{columns}[c,totalwidth=\textwidth]
-\begin{column}{0.53\textwidth}
+\begin{column}{0.52\textwidth}
 \centering
 \begin{tikzpicture}[
-    scale=0.92, transform shape,
+    scale=0.90, transform shape,
     font=\scriptsize,
     box/.style={draw, rounded corners=2pt, minimum width=1.15cm, minimum height=0.62cm, align=center},
     drv/.style={draw, minimum width=1.15cm, minimum height=0.52cm, align=center, fill=gray!8, font=\tiny},
@@ -157,12 +170,12 @@
 }
 \end{tikzpicture}
 \end{column}
-\begin{column}{0.45\textwidth}
+\begin{column}{0.46\textwidth}
 \begin{block}{Backbone duplo CAN FD (Canais A e B)}
 \footnotesize
 \begin{itemize}
-    \item Quadros publicados nos dois canais independentes com contador de sequência.
-    \item Cobre falha de cabo, conector ou transceptor; \textbf{não cobre} erro semântico de firmware nem ausência de autenticação CAN FD.
+    \item Mesmos quadros nos dois canais independentes, com contador de sequência.
+    \item \textbf{Cobre:} cabo, conector ou transceptor. \textbf{Não cobre:} erro semântico de firmware nem falta de autenticação.
 \end{itemize}
 \end{block}
 \begin{block}{\textit{Hot-swap} capacitivo}
@@ -170,7 +183,7 @@
 \[
 C \ge \frac{2\,P\,t_{sw}}{V_0^2 - V_{min}^2}
 \]
-Capacitores da placa do nó sustentam apenas $27\text{ ms}$ @ $2\text{ W}$; buffer principal fica na placa de potência e troca exige \texttt{STANDBY} ou usuário sentado.
+Capacitores do nó sustentam só $27\text{ ms}$ @ $2\text{ W}$; banco principal fica na placa de potência e troca exige \texttt{STANDBY} ou usuário sentado.
 \end{block}
 \end{column}
 \end{columns}
@@ -184,15 +197,15 @@ Capacitores da placa do nó sustentam apenas $27\text{ ms}$ @ $2\text{ W}$; buff
 \begin{column}{0.46\textwidth}
 \centering
 \includegraphics[width=0.80\linewidth]{board_revised_top.png}\\[2pt]
-{\scriptsize Placa revisada após simulação SPICE (108 comp., face única)}
+{\scriptsize Placa revisada após SPICE (108 comp., face única)}
 \end{column}
 \begin{column}{0.52\textwidth}
 \begin{block}{Blocos principais}
 \footnotesize
 \begin{itemize}
     \item \textbf{MCU:} \texttt{STM32H723VET6} (Cortex-M7, 3 CAN FD, FPU, DMA).
-    \item \textbf{Comunicação:} $3\times$ \texttt{MCP2562FD} (link local + canais A/B), conectores JST GH, XT30 e STDC14.
-    \item \textbf{Sensoriamento:} IMU \texttt{LSM6DSV32X} (SPI), encoder de saída (SPI), barômetro \texttt{LPS22DF} (\texttt{0x5D}), 2 entradas 0--5~V ($\tau_s$).
+    \item \textbf{Rede:} $3\times$ \texttt{MCP2562FD} (link local + A/B); conectores JST GH, XT30 e STDC14.
+    \item \textbf{Sensores:} IMU \texttt{LSM6DSV32X} (SPI), encoder de saída (SPI), barômetro \texttt{LPS22DF} (\texttt{0x5D}), 2 entradas 0--5~V ($\tau_s$).
     \item \textbf{Potência:} 12--48~V (B1100 + SMBJ58A) $\to$ \texttt{LM5164} (5~V) $\to$ \texttt{LD1117} (3,3~V) + filtro $\text{V}_{\text{DDA}}$.
     \item \textbf{UV dedicada:} sinal do BMS direto no nó, sem depender do backbone.
 \end{itemize}
@@ -228,9 +241,9 @@ U8 & -- & \texttt{LPS22DF} & Adicionado fora do SPICE \\
 \begin{alertblock}{Acoplamento circuito $\to$ software}
 \footnotesize
 \begin{itemize}
-    \item Sem SPICE, $\tau_s$ saturaria no fundo de escala e ruído acoplaria na seleção do \texttt{SAFE-STOP}.
-    \item Capacitor de amostragem do ADC (4~pF) no filtro de 10~nF exige tempo de amostragem $\ge 25~\mu\text{s}$ (16~bits), entrando no WCET $C_2$ de \textit{Sensor acq.}
-    \item Limite do modelo: modelos comportamentais/datasheet, sem parasitas de layout.
+    \item Sem SPICE, $\tau_s$ ceifaria no ADC e ruído acoplaria na seleção de \texttt{SAFE-STOP}.
+    \item Filtro de 10~nF exige amostragem ADC $\ge 25~\mu\text{s}$ (16~bits), entrando no WCET $C_2$.
+    \item Limite: modelos comportamentais/datasheet, sem parasitas de layout.
 \end{itemize}
 \end{alertblock}
 \end{column}
@@ -241,10 +254,10 @@ U8 & -- & \texttt{LPS22DF} & Adicionado fora do SPICE \\
 % Slide 7: Real-Time Software & Rate-Monotonic Results
 %----------------------------------------------------------------------
 \begin{frame}{Software em Zephyr RTOS e Escalonamento \textit{Rate-Monotonic}}
-\begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.60\textwidth}
 \begin{block}{Tabela I — Tarefas Periódicas Medidas em Bancada (\texttt{LOADED})}
-\scriptsize
+\centering
+\footnotesize
+\setlength{\tabcolsep}{10pt}
 \begin{tabular}{@{}clcccl@{}}
 \toprule
 Prio. & Tarefa & $T_i$ (ms) & $C_i$ méd. & $C_i$ máx. & Função \\
@@ -256,20 +269,25 @@ Prio. & Tarefa & $T_i$ (ms) & $C_i$ méd. & $C_i$ máx. & Função \\
 \bottomrule
 \end{tabular}
 \end{block}
+\vspace{4pt}
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
 \begin{block}{Condição de Liu \& Layland ($n=4$)}
+\vspace{-4pt}
 \[
 U = \sum_{i=1}^{4} \frac{C_i}{T_i} \le 4\left(2^{1/4}-1\right) = 0{,}757
 \]
-{\footnotesize Medido em \texttt{LOADED}: $U_{\mathrm{avg}} = 0{,}086$ e $U_{\mathrm{wcet}} = 0{,}361 \le 0{,}757$ (em \texttt{IDLE}: $0{,}057$ / $0{,}128$). Zero \textit{deadline misses}.}
+\vspace{-4pt}
+{\footnotesize \textbf{LOADED:} $U_{\mathrm{avg}} = 0{,}086$, $U_{\mathrm{wcet}} = 0{,}361 \le 0{,}757$ (\textbf{IDLE:} $0{,}057$ / $0{,}128$). Zero \textit{deadline misses}.}
 \end{block}
 \end{column}
-\begin{column}{0.38\textwidth}
-\begin{exampleblock}{Como foi medido (\texttt{DWT->CYCCNT})}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Setup de medição (\texttt{DWT->CYCCNT})}
 \footnotesize
 \begin{itemize}
-    \item \texttt{STM32H723ZG} @ 550~MHz ($1{,}82\text{ ns/ciclo}$), Zephyr~4.5.0 com FPU compartilhada (\texttt{CONFIG\_FPU\_SHARING}).
-    \item \texttt{SPI1} em \textit{loopback} físico (\texttt{PB5}$\leftrightarrow$\texttt{PA6}), \texttt{ADC1} com 811 ciclos ($\approx 23{,}6~\mu$s), e \texttt{FDCAN1/2/3} em \textit{loopback} interno ($8\times 64\text{ B}$ no backbone em \texttt{LOADED}).
-    \item Caveat: ISRs de CAN FD e DMA entram fora da soma direta de threads.
+    \item \texttt{STM32H723ZG} @ 550~MHz ($1{,}82\text{ ns/ciclo}$), Zephyr~4.5.0 + FPU compartilhada.
+    \item \texttt{SPI1} físico (\texttt{PB5}$\leftrightarrow$\texttt{PA6}), \texttt{ADC1} (811 ciclos $\approx 23{,}6~\mu$s) e \texttt{FDCAN1/2/3} em \textit{loopback} ($8\times 64\text{ B}$).
+    \item Limite: ISRs de CAN FD e DMA ocorrem fora das threads.
 \end{itemize}
 \end{exampleblock}
 \end{column}
@@ -313,9 +331,12 @@ K_s(\theta_h - \theta) - B_s\dot{\theta}, & \sigma = 1 \text{ (apoio)} \\
 -B_s\dot{\theta}, & \sigma = 0 \text{ (balanço)}
 \end{cases}
 \]
+{\scriptsize $\theta_h$: ângulo na falha;\; $K_s, B_s$: rigidez e amortecimento de retenção.}
+\vspace{2pt}
+\footnotesize
 \begin{itemize}
-    \item \textbf{Desempate conservador:} se fase da marcha e torque $\tau_s$ discordarem, assume $\sigma = 1$ (evita soltar o joelho sob peso).
-    \item Em $\sigma = 1$, sustenta até $T_{hold}$ ($500\text{ ms}$ na bancada) e reduz $K_s$ gradualmente até descida controlada / \texttt{FAULT}.
+    \item \textbf{Desempate conservador:} conflito fase vs.\ $\tau_s$ assume $\sigma = 1$ (evita soltar joelho sob carga).
+    \item Em $\sigma = 1$, sustenta até $T_{hold}$ ($500\text{ ms}$ na bancada) e reduz $K_s$ até \texttt{FAULT}.
     \item Encoder de saída é crítico pois mede $\theta$ na Eq. (4).
 \end{itemize}
 \end{block}
@@ -327,23 +348,11 @@ K_s(\theta_h - \theta) - B_s\dot{\theta}, & \sigma = 1 \text{ (apoio)} \\
 % Slide 9: Formal Verification in UPPAAL
 %----------------------------------------------------------------------
 \begin{frame}{Verificação Formal por Autômatos Temporizados (UPPAAL 5.0.0)}
-\begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.42\textwidth}
-\begin{block}{Rede de 5 Autômatos}
-\footnotesize
-\begin{itemize}
-    \item \textit{Node} (6 estados), \textit{ChannelA}, \textit{ChannelB} ($T_h = 10\text{ ms}$), \textit{Monitor} ($T_{hb} = 30\text{ ms}$ provisório), \textit{Control} ($T_c = 5\text{ ms}$) e \textit{Observer} ($z$).
-    \item Modelo idealizado ($C_{\mathrm{exec}} = 0$): verifica lógica discreta e prazos, não dinâmica mecânica da junta.
-\end{itemize}
-\end{block}
-\begin{alertblock}{Achado do verificador (Eq. 8)}
-{\scriptsize A fórmula literal \texttt{(Active \&\& ChA.down) --> Degraded} \textbf{falhou} em 18 estados: se o canal B cair simultaneamente antes da transição para \texttt{DEGRADED}, o nó salta direto para \texttt{SAFE-STOP} — o comportamento seguro esperado!}
-\end{alertblock}
-\end{column}
-\begin{column}{0.56\textwidth}
 \begin{block}{Consultas TCTL e Resultados (\texttt{verifyta.exe})}
-\scriptsize
-\begin{tabular}{@{}lp{3.9cm}l@{}}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{10pt}
+\begin{tabular}{@{}lll@{}}
 \toprule
 Prop. & Consulta TCTL & Resultado \\
 \midrule
@@ -354,10 +363,26 @@ Eq. (8) & $(\mathit{Active} \wedge \mathit{ChA.down}) \leadsto \mathit{Degraded}
 Eq. (8)* & $(\mathit{Active} \wedge \mathit{ChA.down}) \leadsto (\mathit{Degraded} \vee \mathit{SafeStop})$ & \textcolor{uspok}{\textbf{Satisfeita}} (446 expl.) \\
 \bottomrule
 \end{tabular}
-\vspace{4pt}
+\vspace{3pt}
 
-{\footnotesize Alcance de \textit{Active}, \textit{Degraded} e \textit{SafeStop} também satisfeito. Inserir os $C_i$ reais da Tabela I nas guardas é imediato pois $\sum C_i < T_c$.}
+{\scriptsize Alcance de \textit{Active}, \textit{Degraded} e \textit{SafeStop} satisfeito. Inserir os $C_i$ reais da Tabela I é direto pois $\sum C_i < T_c$.}
 \end{block}
+\vspace{4pt}
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Rede de 5 Autômatos}
+\footnotesize
+\begin{itemize}
+    \item \textit{Node} (6 estados), \textit{ChannelA/B} ($T_h = 10\text{ ms}$), \textit{Monitor} ($T_{hb} = 30\text{ ms}$ provisório), \textit{Control} ($T_c = 5\text{ ms}$) e \textit{Observer} ($z$).
+    \item Modelo idealizado ($C_{\mathrm{exec}} = 0$): verifica lógica e prazos, não dinâmica mecânica.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Achado do verificador (Eq. 8)}
+\footnotesize
+\texttt{(Active \&\& ChA.down) --> Degraded} \textbf{falhou} em 18 estados: perda simultânea de B leva direto a \texttt{SAFE-STOP} — comportamento seguro esperado.
+\end{alertblock}
 \end{column}
 \end{columns}
 \end{frame}
@@ -378,10 +403,10 @@ Eq. (8)* & $(\mathit{Active} \wedge \mathit{ChA.down}) \leadsto (\mathit{Degrade
 \begin{itemize}
     \item \textbf{M1 (\texttt{IDLE}):} $\max|J_k| = 65{,}63~\mu\text{s}$, média $-15{,}28~\mu\text{s}$, DP $40{,}08~\mu\text{s}$, p99 $60{,}82~\mu\text{s}$.
     \item \textbf{M1 (\texttt{LOADED}):} $\max|J_k| = 62{,}16~\mu\text{s}$, média $-12{,}97~\mu\text{s}$, DP $40{,}16~\mu\text{s}$, p99 $59{,}26~\mu\text{s}$.
-    \item \textbf{Sobreposição:} comprova isolamento \textit{Rate-Monotonic} de $T_3$ frente à carga do backbone ($C_4$ até $2515~\mu\text{s}$).
-    \item \textbf{Bimodalidade ($-55/+25~\mu\text{s}$):} preempção periódica de $T_2$ (500~Hz) a cada 10~ms + desvio de relógio ($\approx -14~\mu\text{s}$).
-    \item \textbf{M2:} 0 perdas em 30.837 quadros; \textbf{SPI1:} 0 erros em 15.418.
-    \item \textbf{M5/M6:} \texttt{DEGRADED} OK; \texttt{SAFE-STOP} 500~ms ($\sigma{=}1$) e 5~ms ($\sigma{=}0$).
+    \item \textbf{Isolamento RM:} curvas coincidem mesmo com backbone carregado ($C_4$ até $2515~\mu\text{s}$).
+    \item \textbf{Bimodalidade ($-55/+25~\mu\text{s}$):} preempção de $T_2$ (500~Hz) a cada 10~ms + desvio entre relógios ($\approx -14~\mu\text{s}$).
+    \item \textbf{M2 / SPI1:} 0 perdas em 30.837 quadros; 0 erros em 15.418.
+    \item \textbf{M5 / M6:} \texttt{DEGRADED} OK; \texttt{SAFE-STOP} 500~ms ($\sigma{=}1$) e 5~ms ($\sigma{=}0$).
 \end{itemize}
 \end{block}
 \end{column}
@@ -402,7 +427,7 @@ Circuito (SPICE) & \textcolor{uspok}{\textbf{Concluído}} (Rev A) & R24/R26, C21
 Lógica/Tempos (UPPAAL) & \textcolor{uspok}{\textbf{Concluído}} & Eqs. (5)--(8)* satisfeitas (318 est.); modelo discreto, sem dinâmica \\
 Tempo Real (M1, M2) & \textcolor{uspok}{\textbf{Medido em 2 Nucleos}} & $U_{\mathrm{wcet}} = 36{,}1\%$, 0 misses, $\max|J_k| \le 65{,}6~\mu\text{s}$; CAN FD em \textit{loopback} \\
 Falhas (M5, M6) & \textcolor{uspok}{\textbf{Verificado na Nucleo~\#1}} & \texttt{DEGRADED} e rampa 500~ms / corte 5~ms por injeção serial \\
-Atuador (M3, M4) & \textcolor{uspteal}{\textbf{Trabalho futuro}} & PCB Rev A + CubeMars AKE + sensor de torque (calibração de $K_s, B_s, \tau_{st}, T_{hold}, T_{hb}$) \\
+Atuador (M3, M4) & \textcolor{uspteal}{\textbf{Trabalho futuro}} & PCB Rev A + CubeMars AKE + sensor de torque (ajuste da taxa de controle e calibração de $K_s, B_s, \tau_{st}, T_{hold}, T_{hb}$) \\
 Potência (M7) & \textcolor{uspteal}{\textbf{Trabalho futuro}} & Placa de potência com \textit{hot-swap} (caracterização de $V_0, V_{min}, t_{sw}$) \\
 Segurança CAN FD & \textcolor{uspslate}{\textbf{Limitação / futuro}} & Sem autenticação de remetente; mitigação requerida fora do lab \\
 \bottomrule
@@ -415,13 +440,13 @@ Segurança CAN FD & \textcolor{uspslate}{\textbf{Limitação / futuro}} & Sem au
 \begin{frame}{Conclusões e Próximos Passos}
 \begin{block}{Contribuições validadas}
 \begin{enumerate}
-    \item \textbf{Separação de camadas:} o computador supervisor ROS~2 é melhor esforço; o nó de junta garante os prazos rígidos ($200\text{ Hz}$ / $1\text{ kHz}$).
-    \item \textbf{Visão CPS ponta a ponta:} erros de circuito encontrados em SPICE (ceifamento de $\tau_s$, ressonância em $\text{V}_{\text{DDA}}$ e tempo de amostragem ADC) impactam diretamente a lei de controle e o \texttt{SAFE-STOP}.
-    \item \textbf{Segurança verificada formal e experimentalmente:} UPPAAL identificou o caso limite de falha simultânea A+B; bancada em 2 \texttt{NUCLEO-H723ZG} comprovou $U_{\mathrm{wcet}} = 36{,}1\%$, 0 perdas em 30.837 quadros e $\max|J_k| \le 65{,}6~\mu\text{s}$.
+    \item \textbf{Separação de camadas:} supervisor ROS~2 é melhor esforço; nó de junta garante prazos rígidos locais (200~Hz nominal / 1~kHz driver).
+    \item \textbf{Visão CPS ponta a ponta:} erros de circuito em SPICE (ceifamento de $\tau_s$, ressonância em $\text{V}_{\text{DDA}}$, amostragem ADC) propagam direto para controle e \texttt{SAFE-STOP}.
+    \item \textbf{Verificação formal + bancada:} UPPAAL tratou falha simultânea A+B; 2 \texttt{NUCLEO-H723ZG} mediram $U_{\mathrm{wcet}} = 36{,}1\%$, 0 perdas (30.837 quadros) e $\max|J_k| \le 65{,}6~\mu\text{s}$.
 \end{enumerate}
 \end{block}
 \begin{exampleblock}{Trabalhos futuros}
-Fabricação da PCB Rev A (108 comp.), calibração de $T_{hb}, \tau_{st}, K_s, B_s, T_{hold}$, validação em bancada de rastreamento (\texttt{M3}), transparência (\texttt{M4}) com CubeMars AKE e \textit{hot-swap} (\texttt{M7}), além de integração bilateral com ROS~2 antes de ensaios com usuários.
+Fabricação da PCB Rev A, ajuste da taxa de controle e calibração ($T_{hb}, \tau_{st}, K_s, B_s, T_{hold}$), ensaios físicos \texttt{M3}, \texttt{M4} (CubeMars AKE) e \texttt{M7} (\textit{hot-swap}), seguidos de integração bilateral com ROS~2.
 \end{exampleblock}
 \end{frame}
 
